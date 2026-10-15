@@ -73,7 +73,12 @@ void OboeAudioInterface::setBufferSizeMultiplayer(int multiplayer) {
 
 int32_t OboeAudioInterface::startAudio() {
     std::lock_guard<std::mutex> lock(mLock);
+    mWantedRunning = true;
+    if (mIsStarted) return static_cast<int32_t>(oboe::Result::OK);
+    return startAudioLocked();
+}
 
+int32_t OboeAudioInterface::startAudioLocked() {
     waitAffinityFramesCounter = 0;
     isAffinitySet = false;
     preferredCpuId = -1;
@@ -111,19 +116,22 @@ int32_t OboeAudioInterface::startAudio() {
 
     setBufferSizeMultiplayer(options.bufferSizeMultiplayer);
 
-    mIsStarted = true;
+    mIsStarted = result == oboe::Result::OK;
+    if (!mIsStarted) { mStream->close(); mStream.reset(); }
     return (int32_t) result;
 }
 
 void OboeAudioInterface::stopAudio() {
     std::lock_guard<std::mutex> lock(mLock);
-    pendingBlockIndex = PATCHCORE_BLOCK_SIZE;
+    mWantedRunning = false;
     if (mStream) {
         mStream->stop();
         mStream->close();
         mStream.reset();
         mStream = nullptr;
     }
+    // Only reset callback-owned fields after close has quiesced rendering.
+    pendingBlockIndex = PATCHCORE_BLOCK_SIZE;
     mIsStarted = false;
 }
 
@@ -235,8 +243,11 @@ oboe::DataCallbackResult OboeAudioInterface::onAudioReady(oboe::AudioStream *obo
 
 void OboeAudioInterface::onErrorAfterClose(oboe::AudioStream *oboeStream, oboe::Result result) {
     __android_log_print(ANDROID_LOG_ERROR, "ENGINE", "onErrorAfterClose %d", result);
-    stopAudio();
-    startAudio();
+    std::lock_guard<std::mutex> lock(mLock);
+    if (!mWantedRunning || mStream.get() != oboeStream) return;
+    mStream.reset();
+    mIsStarted = false;
+    startAudioLocked();
 }
 
 bool OboeAudioInterface::setThreadAffinity(int preferredCpuId = -1) {

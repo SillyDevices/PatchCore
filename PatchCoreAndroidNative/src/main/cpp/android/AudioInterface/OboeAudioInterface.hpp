@@ -74,6 +74,7 @@ public:
 
 private:
     void setBufferSizeMultiplayer(int mult);
+    int32_t startAudioLocked();
 
 public:
     DebugInfo getDebugInfo();
@@ -121,6 +122,7 @@ private:
     int pendingBlockIndex = PATCHCORE_BLOCK_SIZE;
 
     bool mIsStarted = false;
+    bool mWantedRunning = false; // mLock: error recovery must not defeat application STOP.
 };
 
 #endif //PATCHCORE_OBOEAUDIOINTERFACE_HPP
