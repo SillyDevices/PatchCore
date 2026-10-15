@@ -49,7 +49,7 @@ std::unique_ptr<PolyProxyModule> SingleKeyboardModule::createPolyModuleProxy(Pol
 void SingleKeyboardModule::processSample(int sampleIndex) {
     bool multiTrigger = multiTriggerInput.getValue();
     std::lock_guard<std::mutex> lock(changesMutex);
-    for (auto notePtr = noteChanges.begin(); notePtr < noteChanges.end(); notePtr++){
+    for (auto notePtr = noteChanges.begin(); notePtr != noteChanges.end();){
         if ((*notePtr)->sample <= syncOffset){
             if ((*notePtr)->isOn){
                 _gate = KEYBOARD_GATE_ON_VALUE;
@@ -60,8 +60,8 @@ void SingleKeyboardModule::processSample(int sampleIndex) {
                     _gate = KEYBOARD_GATE_OFF_VALUE;
                 }
             }
-            noteChanges.erase(notePtr);
-        }
+            notePtr = noteChanges.erase(notePtr);
+        } else ++notePtr;
     }
     syncOffset += 1;
     cv.value[sampleIndex] = _cv;
