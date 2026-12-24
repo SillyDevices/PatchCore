@@ -41,6 +41,7 @@ ScheduledTriggerModule::ScheduledTriggerModule(std::string name, int sampleRate,
     for (auto& queue : queues) {
         queue.events.resize(static_cast<size_t>(capacity) + 1); // one unused ring entry
     }
+    pulses.fill(-1.0f);
     registerOutput(output);
     registerOutput(velocity);
 }

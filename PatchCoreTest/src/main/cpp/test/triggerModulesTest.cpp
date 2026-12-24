@@ -34,6 +34,14 @@ void render(ScheduledTriggerModule& lane, int64_t start) {
     lane.processBlock();
 }
 
+TEST(ScheduledTriggerTest, NoPulsesBeforeFirstBlockPreparation) {
+    ScheduledTriggerModule lane("source", 44100);
+    lane.processBlock(); // Connected after onStartBlock().
+    for (int i = 0; i < block; ++i) {
+        ASSERT_EQ(lane.output.value[i], 0.0f) << "frame " << i;
+    }
+}
+
 TEST(ScheduledTriggerTest, ExactPulsesAndHeldVelocityAcrossBlockBoundaries) {
     ScheduledTriggerModule lane("source", 44100);
     const int64_t start = 1LL << 34;
