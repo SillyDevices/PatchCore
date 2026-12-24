@@ -21,7 +21,7 @@
  */
 
 #include "modules/TriggerModulesWrapper.h"
-#include <patchcore/modules/TriggerFeedbackModule.hpp>
+#include <patchcore/modules/TriggerCallbackModule.hpp>
 #include <patchcore/modules/input/ScheduledTriggerModule.hpp>
 
 static ScheduledTriggerModule* source(uintptr_t pointer) {
@@ -42,9 +42,9 @@ void scheduledTriggerClear(uintptr_t pointer) {
     if (auto* module = source(pointer)) module->clearScheduledTriggers();
 }
 
-TriggerFeedbackSnapshot triggerFeedbackLast(uintptr_t pointer) {
-    auto* module = dynamic_cast<TriggerFeedbackModule*>(reinterpret_cast<Module*>(pointer));
-    TriggerFeedbackModule::Timestamp snapshot;
+TriggerCallbackSnapshot triggerCallbackLast(uintptr_t pointer) {
+    auto* module = dynamic_cast<TriggerCallbackModule*>(reinterpret_cast<Module*>(pointer));
+    TriggerCallbackModule::Timestamp snapshot;
     if (!module || !module->getLastTrigger(snapshot)) return {-1, 0};
     return {snapshot.frame, snapshot.timeNanos};
 }

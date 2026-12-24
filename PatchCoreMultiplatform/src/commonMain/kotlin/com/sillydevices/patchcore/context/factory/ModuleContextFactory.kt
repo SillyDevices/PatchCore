@@ -30,8 +30,8 @@ import com.sillydevices.patchcore.context.modules.KeyboardModuleContext
 import com.sillydevices.patchcore.context.modules.KeyboardModuleContextImpl
 import com.sillydevices.patchcore.context.modules.ScheduledTriggerModuleContext
 import com.sillydevices.patchcore.context.modules.ScheduledTriggerModuleContextImpl
-import com.sillydevices.patchcore.context.modules.TriggerFeedbackModuleContext
-import com.sillydevices.patchcore.context.modules.TriggerFeedbackModuleContextImpl
+import com.sillydevices.patchcore.context.modules.TriggerCallbackModuleContext
+import com.sillydevices.patchcore.context.modules.TriggerCallbackModuleContextImpl
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
 import kotlin.reflect.KClass
 
@@ -61,8 +61,8 @@ internal class DefaultModuleContextFactoryImpl(val customModuleContextFactory: M
             ScheduledTriggerModuleContext::class -> {
                 return ScheduledTriggerModuleContextImpl(pointer, contextFactory) as T
             }
-            TriggerFeedbackModuleContext::class -> {
-                return TriggerFeedbackModuleContextImpl(pointer, contextFactory) as T
+            TriggerCallbackModuleContext::class -> {
+                return TriggerCallbackModuleContextImpl(pointer, contextFactory) as T
             }
             KeyboardModuleContext::class -> {
                 return createKeyboardModuleContext(pointer, parentContext, contextFactory) as T

@@ -37,9 +37,9 @@ void scheduledTriggerClear(uintptr_t pointer);
 typedef struct {
     int64_t frame;
     int64_t timeNanos;
-} TriggerFeedbackSnapshot;
+} TriggerCallbackSnapshot;
 
-TriggerFeedbackSnapshot triggerFeedbackLast(uintptr_t pointer);
+TriggerCallbackSnapshot triggerCallbackLast(uintptr_t pointer);
 
 #ifdef __cplusplus
 }

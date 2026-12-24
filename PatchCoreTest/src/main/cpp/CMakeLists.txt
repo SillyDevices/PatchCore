@@ -23,6 +23,7 @@ add_library(
         test/keyboardTest.cpp
         test/triggerModulesTest.cpp
         test/callbackQueueTest.cpp
+        test/callbackTest.cpp
         test/copyModuleTest.cpp
         test/polyModuleTest.cpp
         test/performanceTest.cpp

@@ -20,29 +20,30 @@
  * Commercial licensing available: contact sillydevices@gmail.com
  */
 
-#include "patchcore/modules/TriggerFeedbackModule.hpp"
+#include "patchcore/modules/TriggerCallbackModule.hpp"
 #include <ctime>
 
-TriggerFeedbackModule::TriggerFeedbackModule(std::string name, int sampleRate)
+TriggerCallbackModule::TriggerCallbackModule(std::string name, int sampleRate)
         : Module(name, sampleRate) {
     registerInput(trigger);
+    registerCallback(triggerEvents);
 }
 
-std::unique_ptr<Module> TriggerFeedbackModule::clone() const {
-    return std::make_unique<TriggerFeedbackModule>(name, sampleRate);
+std::unique_ptr<Module> TriggerCallbackModule::clone() const {
+    return std::make_unique<TriggerCallbackModule>(name, sampleRate);
 }
 
-void TriggerFeedbackModule::onStartBlock(const BlockContext& context) {
+void TriggerCallbackModule::onStartBlock(const BlockContext& context) {
     Module::onStartBlock(context);
     blockStart = context.blockStartSample;
 }
 
-void TriggerFeedbackModule::processSample(int sampleIndex) {
+void TriggerCallbackModule::processSample(int sampleIndex) {
     currentFrame = blockStart + sampleIndex;
     trigger.processSample(sampleIndex);
 }
 
-void TriggerFeedbackModule::onTrigger() {
+void TriggerCallbackModule::onTrigger() {
     timespec now{};
     clock_gettime(CLOCK_MONOTONIC, &now);
     const int64_t nanos = now.tv_sec * 1'000'000'000LL + now.tv_nsec;
@@ -54,9 +55,10 @@ void TriggerFeedbackModule::onTrigger() {
     frame.store(currentFrame);
     timeNanos.store(nanos);
     version.store(previous + 2);
+    triggerEvents.emit({currentFrame, nanos});
 }
 
-bool TriggerFeedbackModule::getLastTrigger(Timestamp& result) const noexcept {
+bool TriggerCallbackModule::getLastTrigger(Timestamp& result) const noexcept {
     for (;;) {
         const auto before = version.load();
         if (before & 1u) continue;

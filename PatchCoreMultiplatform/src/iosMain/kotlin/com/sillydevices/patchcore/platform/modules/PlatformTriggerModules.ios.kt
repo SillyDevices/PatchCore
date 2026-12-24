@@ -26,7 +26,7 @@ import com.sillydevices.patchcore.internal.pointers.ModulePointer
 import com.sillydevices.patchcore.ios.wrappers.scheduledTriggerClear
 import com.sillydevices.patchcore.ios.wrappers.scheduledTriggerNow
 import com.sillydevices.patchcore.ios.wrappers.scheduledTriggerSchedule
-import com.sillydevices.patchcore.ios.wrappers.triggerFeedbackLast
+import com.sillydevices.patchcore.ios.wrappers.triggerCallbackLast
 import com.sillydevices.patchcore.modules.TriggerTimestamp
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
@@ -43,7 +43,7 @@ internal actual object PlatformTriggerModules {
         scheduledTriggerClear(pointer.nativePointer)
 
     actual fun lastTrigger(pointer: ModulePointer): TriggerTimestamp? =
-        triggerFeedbackLast(pointer.nativePointer).useContents {
+        triggerCallbackLast(pointer.nativePointer).useContents {
             if (frame < 0) null else TriggerTimestamp(frame, timeNanos)
         }
 }

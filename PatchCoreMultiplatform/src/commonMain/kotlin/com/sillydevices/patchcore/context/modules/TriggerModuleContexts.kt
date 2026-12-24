@@ -48,12 +48,12 @@ internal class ScheduledTriggerModuleContextImpl(pointer: ModulePointer, factory
         PlatformTriggerModules.clearScheduledTriggers(getPointer())
 }
 
-interface TriggerFeedbackModuleContext : ModuleContext {
+interface TriggerCallbackModuleContext : ModuleContext {
     val lastTrigger: TriggerTimestamp?
 }
 
-internal class TriggerFeedbackModuleContextImpl(pointer: ModulePointer, factory: ContextFactory) :
-    ModuleContextImpl(pointer, factory), TriggerFeedbackModuleContext {
+internal class TriggerCallbackModuleContextImpl(pointer: ModulePointer, factory: ContextFactory) :
+    ModuleContextImpl(pointer, factory), TriggerCallbackModuleContext {
 
     override val lastTrigger: TriggerTimestamp?
         get() = PlatformTriggerModules.lastTrigger(getPointer())

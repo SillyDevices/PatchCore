@@ -20,22 +20,26 @@
  * Commercial licensing available: contact sillydevices@gmail.com
  */
 
-#ifndef PATCHCORE_TRIGGERFEEDBACKMODULE_HPP
-#define PATCHCORE_TRIGGERFEEDBACKMODULE_HPP
+#ifndef PATCHCORE_TRIGGERCALLBACKMODULE_HPP
+#define PATCHCORE_TRIGGERCALLBACKMODULE_HPP
 
 #include "patchcore/module/Module.hpp"
+#include "patchcore/module/callback/ModuleCallback.hpp"
 #include "patchcore/module/input/module/TriggerModuleInput.hpp"
 #include <atomic>
 #include <cstdint>
 
-class TriggerFeedbackModule final : public Module, private TriggerModuleInput::OnTriggerCallback {
+#define TRIGGER_CALLBACK_MODULE_INPUT_TRIGGER "trigger"
+#define TRIGGER_CALLBACK_MODULE_CALLBACK_ON_TRIGGER "onTrigger"
+
+class TriggerCallbackModule final : public Module, private TriggerModuleInput::OnTriggerCallback {
 public:
     struct Timestamp {
         int64_t frame;
         int64_t timeNanos; // CLOCK_MONOTONIC at edge detection, not device presentation time
     };
 
-    TriggerFeedbackModule(std::string name, int sampleRate);
+    TriggerCallbackModule(std::string name, int sampleRate);
     std::unique_ptr<Module> clone() const override;
 
     void onStartBlock(const BlockContext& context) override;
@@ -45,9 +49,13 @@ public:
     // Control side: non-destructive read, false until the first rising edge.
     bool getLastTrigger(Timestamp& result) const noexcept;
 
-    TriggerModuleInput trigger{"trigger", this};
+    TriggerModuleInput trigger{TRIGGER_CALLBACK_MODULE_INPUT_TRIGGER, this};
 
 private:
+    ModuleCallback<Timestamp> triggerEvents{
+        TRIGGER_CALLBACK_MODULE_CALLBACK_ON_TRIGGER, callbackFormat(&Timestamp::frame, &Timestamp::timeNanos)
+    };
+
     void onTrigger() override;
 
     int64_t blockStart = 0;

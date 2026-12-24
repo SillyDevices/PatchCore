@@ -24,11 +24,17 @@
 #define PATCHCORE_SCHEDULEDTRIGGERMODULE_HPP
 
 #include "patchcore/module/Module.hpp"
+#include "patchcore/module/ModuleParameter.hpp"
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <vector>
+
+#define SCHEDULED_TRIGGER_MODULE_PARAMETER_CAPACITY "capacity"
+#define SCHEDULED_TRIGGER_MODULE_OUTPUT_OUTPUT "output"
+#define SCHEDULED_TRIGGER_MODULE_OUTPUT_VELOCITY "velocity"
 
 // One trigger lane. Control calls are serialized; rendering never takes the control lock.
 class ScheduledTriggerModule final : public Module {
@@ -36,8 +42,10 @@ public:
     static constexpr int DEFAULT_CAPACITY = 1024;
     static constexpr int MAX_CAPACITY = 65536;
 
+    ScheduledTriggerModule(std::string name, int sampleRate, const std::map<std::string, ModuleParameter>& parameters);
     ScheduledTriggerModule(std::string name, int sampleRate, int capacity = DEFAULT_CAPACITY);
     std::unique_ptr<Module> clone() const override;
+    std::unique_ptr<PolyProxyModule> createPolyModuleProxy(PolyModule*) const override;
 
     // Absolute render frames, in order, with a low frame between pulses.
     bool scheduleTrigger(int64_t frame, float velocity = 1.0f);
@@ -47,8 +55,8 @@ public:
     void onStartBlock(const BlockContext& context) override;
     void processSample(int sampleIndex) override;
 
-    ModuleOutput output{"output"};
-    ModuleOutput velocity{"velocity"};
+    ModuleOutput output{SCHEDULED_TRIGGER_MODULE_OUTPUT_OUTPUT};
+    ModuleOutput velocity{SCHEDULED_TRIGGER_MODULE_OUTPUT_VELOCITY};
 
 private:
     struct Event {

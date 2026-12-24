@@ -51,7 +51,7 @@ add_library(
         patchcore/modules/DividerModule.cpp
         patchcore/modules/HalfRectifierModule.cpp
         patchcore/modules/IndicatorModule.cpp
-        patchcore/modules/TriggerFeedbackModule.cpp
+        patchcore/modules/TriggerCallbackModule.cpp
         patchcore/modules/input/ScheduledTriggerModule.cpp
         patchcore/modules/InverseModule.cpp
         patchcore/modules/LinearMixModule.cpp

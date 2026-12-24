@@ -25,7 +25,11 @@ package com.sillydevices.patchcore.android.test.modules
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sillydevices.patchcore.android.utils.BaseTest
 import com.sillydevices.patchcore.android.utils.SynthTester
-import com.sillydevices.patchcore.modules.TriggerFeedbackModule
+import com.sillydevices.patchcore.module.FlatModule
+import com.sillydevices.patchcore.module.PatchModule
+import com.sillydevices.patchcore.module.PolyModule
+import com.sillydevices.patchcore.modules.TriggerCallbackModule
+import com.sillydevices.patchcore.modules.TriggerTimestamp
 import com.sillydevices.patchcore.modules.input.ScheduledTriggerModule
 import com.sillydevices.patchcore.synth.ModularSynth
 import org.junit.Assert.assertEquals
@@ -34,16 +38,252 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class TriggerModulesTest : BaseTest() {
     private class TestSynth : ModularSynth() {
         val source by module { ScheduledTriggerModule(auto, capacity = 2) }
-        val feedback by module { TriggerFeedbackModule(auto) }
+        val feedback by module { TriggerCallbackModule(auto) }
 
         override val patch = createPatch {
             source.output connect feedback.trigger
         }
+    }
+
+    private fun render(synth: ModularSynth) =
+        SynthTester().testModularSynth(synth, 0f, 0f, 1, 1, 0f)
+
+    private fun fire(synth: TestSynth): Long {
+        val frame = synth.renderFrame
+        assertTrue(synth.source.trigger())
+        render(synth)
+        return frame
+    }
+
+    @Test
+    fun preCreationSubscriptionReceivesBothEdgesOnOneNonRenderThread() {
+        val synth = TestSynth()
+        val events = LinkedBlockingQueue<Pair<Thread, TriggerTimestamp>>()
+        synth.feedback.onTrigger { events.add(Thread.currentThread() to it) }
+        patchCore.createSynth(synth)
+        try {
+            assertTrue(synth.source.scheduleTrigger(1))
+            assertTrue(synth.source.scheduleTrigger(3))
+            render(synth)
+            val first = checkNotNull(events.poll(3, TimeUnit.SECONDS))
+            val second = checkNotNull(events.poll(3, TimeUnit.SECONDS))
+            assertTrue(first.first !== Thread.currentThread())
+            assertTrue(first.first === second.first)
+            assertEquals(1L, first.second.frame)
+            assertEquals(3L, second.second.frame)
+            assertTrue(first.second.timeNanos in 1L..second.second.timeNanos)
+            assertEquals(second.second, synth.feedback.lastTrigger)
+            assertEquals(0L, synth.feedback.onTrigger.droppedEventCount)
+        } finally {
+            synth.release()
+        }
+    }
+
+    @Test
+    fun replacementInheritsFirst128UnreadEventsAndOverflowRejectsNewEdges() {
+        val synth = patchCore.createSynth(TestSynth())
+        val entered = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val port = synth.feedback.onTrigger
+        val events = LinkedBlockingQueue<Long>()
+        try {
+            port {
+                entered.countDown()
+                resume.await(5, TimeUnit.SECONDS)
+            }
+            fire(synth)
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
+            val frames = List(132) { fire(synth) }
+            assertEquals(4L, port.droppedEventCount)
+            assertEquals(frames.last(), synth.feedback.lastTrigger?.frame)
+            port { events.add(it.frame) }
+            resume.countDown()
+            frames.take(128).forEach { expected ->
+                assertEquals(expected, events.poll(3, TimeUnit.SECONDS))
+            }
+            assertEquals(fire(synth), events.poll(3, TimeUnit.SECONDS))
+        } finally {
+            resume.countDown()
+            synth.release()
+        }
+    }
+
+    @Test
+    fun selfUnsubscribeClearsUnreadEventsBeforeImmediateResubscription() {
+        val synth = patchCore.createSynth(TestSynth())
+        val switched = CountDownLatch(1)
+        val events = LinkedBlockingQueue<Long>()
+        val port = synth.feedback.onTrigger
+        try {
+            val resume = CountDownLatch(1)
+            port {
+                resume.await(3, TimeUnit.SECONDS)
+                port(null)
+                port { next -> events.add(next.frame) }
+                switched.countDown()
+            }
+            fire(synth)
+            fire(synth)
+            resume.countDown()
+            assertTrue(switched.await(3, TimeUnit.SECONDS))
+            val expected = fire(synth)
+            assertEquals(expected, events.poll(3, TimeUnit.SECONDS))
+            assertEquals(0L, port.droppedEventCount)
+        } finally {
+            synth.release()
+        }
+    }
+
+    @Test
+    fun handlerFailureStopsSubscriptionAndAllowsRetry() {
+        val synth = patchCore.createSynth(TestSynth())
+        val worker = LinkedBlockingQueue<Thread>()
+        val retried = LinkedBlockingQueue<Long>()
+        try {
+            synth.feedback.onTrigger {
+                worker.add(Thread.currentThread())
+                error("Test callback failure")
+            }
+            fire(synth)
+            val failed = checkNotNull(worker.poll(3, TimeUnit.SECONDS))
+            failed.join(3000)
+            assertFalse(failed.isAlive)
+            fire(synth)
+            synth.feedback.onTrigger { retried.add(it.frame) }
+            val expected = fire(synth)
+            assertEquals(expected, retried.poll(3, TimeUnit.SECONDS))
+        } finally {
+            synth.release()
+        }
+    }
+
+    private fun awaitIdlePoll(thread: Thread) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        while (System.nanoTime() < deadline) {
+            if (thread.state == Thread.State.TIMED_WAITING) return
+            Thread.sleep(1)
+        }
+        error("Callback thread did not enter timed polling: ${thread.state}")
+    }
+
+    @Test
+    fun idleReaderResumesForANewBurstAndStopsOnUnsubscribeWithoutMoreRendering() {
+        val synth = patchCore.createSynth(TestSynth())
+        val events = LinkedBlockingQueue<Pair<Thread, TriggerTimestamp>>()
+        try {
+            synth.feedback.onTrigger { events.add(Thread.currentThread() to it) }
+            val first = fire(synth)
+            val (worker, event) = checkNotNull(events.poll(3, TimeUnit.SECONDS))
+            assertEquals(first, event.frame)
+            awaitIdlePoll(worker)
+
+            val burst = List(8) { fire(synth) }
+            for (expected in burst) {
+                val (thread, edge) = checkNotNull(events.poll(3, TimeUnit.SECONDS))
+                assertTrue(worker === thread)
+                assertEquals(expected, edge.frame)
+            }
+
+            awaitIdlePoll(worker)
+            synth.feedback.onTrigger(null)
+            worker.join(3000)
+            assertFalse(worker.isAlive)
+        } finally {
+            synth.release()
+        }
+    }
+
+    @Test
+    fun releaseWakesNestedReaderAndClosesAllAliases() {
+        class Monitor(name: String) : FlatModule(name) {
+            private val feedback by module { TriggerCallbackModule(auto) }
+            val input = feedback.trigger
+            val onHit = feedback.onTrigger
+        }
+        class Nested : ModularSynth() {
+            val source by module { ScheduledTriggerModule(auto) }
+            val monitor by module { Monitor(auto) }
+            override val patch = createPatch { source.output connect monitor.input }
+        }
+        val synth = patchCore.createSynth(Nested())
+        val worker = AtomicReference<Thread>()
+        val received = CountDownLatch(1)
+        try {
+            synth.monitor.onHit {
+                worker.set(Thread.currentThread())
+                received.countDown()
+            }
+            assertTrue(synth.source.trigger())
+            render(synth)
+            assertTrue(received.await(3, TimeUnit.SECONDS))
+            awaitIdlePoll(worker.get())
+        } finally {
+            synth.release()
+        }
+        assertFalse(worker.get().isAlive)
+        assertTrue(runCatching { synth.monitor.onHit {} }.exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test
+    fun independentPortsCanDeliverWhileAnotherHandlerIsBusy() {
+        val entered = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        class Dual : ModularSynth() {
+            val source by module { ScheduledTriggerModule(auto) }
+            val slow by module {
+                TriggerCallbackModule(auto) config {
+                    onTrigger {
+                        entered.countDown()
+                        resume.await(5, TimeUnit.SECONDS)
+                    }
+                }
+            }
+            val fast by module { TriggerCallbackModule(auto) }
+            override val patch = createPatch {
+                source.output connect slow.trigger
+                source.output connect fast.trigger
+            }
+        }
+        val synth = patchCore.createSynth(Dual())
+        val fastEvents = LinkedBlockingQueue<Long>()
+        try {
+            synth.fast.onTrigger { fastEvents.add(it.frame) }
+            assertTrue(synth.source.trigger())
+            render(synth)
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
+            assertEquals(0L, fastEvents.poll(3, TimeUnit.SECONDS))
+            val next = synth.renderFrame
+            assertTrue(synth.source.trigger())
+            render(synth)
+            assertEquals(next, fastEvents.poll(3, TimeUnit.SECONDS))
+        } finally {
+            resume.countDown()
+            synth.release()
+        }
+    }
+
+    @Test
+    fun nestedCallbackInPolyModuleIsRejectedBeforeNativeBinding() {
+        class Child : PatchModule("child") {
+            val feedback by module { TriggerCallbackModule(auto) }
+        }
+        class Voices : PolyModule("voices", 2) {
+            val child by module { Child() }
+        }
+        class Invalid : ModularSynth() {
+            val voices by module { Voices() }
+        }
+        val failure = runCatching { patchCore.createSynth(Invalid()) }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException && failure.message.orEmpty().contains("PolyModule"))
     }
 
     @Test

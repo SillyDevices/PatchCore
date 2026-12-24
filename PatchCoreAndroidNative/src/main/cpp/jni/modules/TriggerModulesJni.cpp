@@ -21,7 +21,7 @@
  */
 
 #include <jni.h>
-#include <patchcore/modules/TriggerFeedbackModule.hpp>
+#include <patchcore/modules/TriggerCallbackModule.hpp>
 #include <patchcore/modules/input/ScheduledTriggerModule.hpp>
 
 static ScheduledTriggerModule* source(jlong pointer) {
@@ -51,8 +51,8 @@ Java_com_sillydevices_patchcore_android_jni_modules_TriggerModulesJni_clearSched
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_sillydevices_patchcore_android_jni_modules_TriggerModulesJni_lastTrigger(
         JNIEnv* env, jobject, jlong pointer) {
-    auto* module = dynamic_cast<TriggerFeedbackModule*>(reinterpret_cast<Module*>(pointer));
-    TriggerFeedbackModule::Timestamp snapshot;
+    auto* module = dynamic_cast<TriggerCallbackModule*>(reinterpret_cast<Module*>(pointer));
+    TriggerCallbackModule::Timestamp snapshot;
     if (!module || !module->getLastTrigger(snapshot)) return nullptr;
 
     const jlong values[] = {snapshot.frame, snapshot.timeNanos};

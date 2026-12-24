@@ -24,7 +24,7 @@ package com.sillydevices.patchcore.modules
 
 import com.sillydevices.patchcore.context.PatchModuleContext
 import com.sillydevices.patchcore.context.PolyModuleContext
-import com.sillydevices.patchcore.context.modules.TriggerFeedbackModuleContext
+import com.sillydevices.patchcore.context.modules.TriggerCallbackModuleContext
 import com.sillydevices.patchcore.module.FactoryModule
 import com.sillydevices.patchcore.module.factory.ModuleType
 
@@ -35,26 +35,31 @@ import com.sillydevices.patchcore.module.factory.ModuleType
 data class TriggerTimestamp(val frame: Long, val timeNanos: Long)
 
 /** A trigger sink. No audio output connection or Kotlin callback is required. */
-class TriggerFeedbackModule(name: String = "triggerFeedback") :
-    FactoryModule(name, ModuleType.TriggerFeedback) {
+class TriggerCallbackModule(name: String = "triggerCallback") :
+    FactoryModule(name, ModuleType.TriggerCallback) {
 
     val trigger = registerInput("trigger")
+
+    /** Rising edges on a dedicated delivery thread. Buffers up to 128 edges; drops new edges when full. */
+    val onTrigger = registerCallback("onTrigger") {
+        TriggerTimestamp(frame = it.readLong(), timeNanos = it.readLong())
+    }
 
     /** Latest rising edge, or null before the first edge. Polling does not consume it. */
     val lastTrigger: TriggerTimestamp?
         get() {
-            val control = moduleContext as? TriggerFeedbackModuleContext
-                ?: error("Trigger feedback module not initialized")
+            val control = moduleContext as? TriggerCallbackModuleContext
+                ?: error("Trigger callback module not initialized")
             return control.lastTrigger
         }
 
     override fun createFrom(parentContext: PatchModuleContext) {
         require(parentContext !is PolyModuleContext && !parentContext.exposedIoAlreadyExists) {
-            "Connect TriggerFeedbackModule outside the PolyModule"
+            "Connect TriggerCallbackModule outside the PolyModule"
         }
         val pointer = parentContext.createModule(this)
         applyContext(parentContext.getContextFactory().createModuleContext(
-            TriggerFeedbackModuleContext::class, pointer, parentContext
+            TriggerCallbackModuleContext::class, pointer, parentContext
         ))
     }
 }

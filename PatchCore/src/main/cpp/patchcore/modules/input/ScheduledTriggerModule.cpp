@@ -23,9 +23,15 @@
 #include "patchcore/modules/input/ScheduledTriggerModule.hpp"
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 static_assert(std::atomic<float>::is_always_lock_free && std::atomic<size_t>::is_always_lock_free &&
               std::atomic<unsigned>::is_always_lock_free && std::atomic<int64_t>::is_always_lock_free);
+
+ScheduledTriggerModule::ScheduledTriggerModule(std::string name, int sampleRate,
+                                               const std::map<std::string, ModuleParameter>& parameters)
+        : ScheduledTriggerModule(std::move(name), sampleRate, ModuleParameter::getIntOrDefault(
+                parameters, SCHEDULED_TRIGGER_MODULE_PARAMETER_CAPACITY, DEFAULT_CAPACITY)) {}
 
 ScheduledTriggerModule::ScheduledTriggerModule(std::string name, int sampleRate, int capacity)
         : Module(name, sampleRate) {
@@ -42,6 +48,10 @@ ScheduledTriggerModule::ScheduledTriggerModule(std::string name, int sampleRate,
 std::unique_ptr<Module> ScheduledTriggerModule::clone() const {
     // A new lane has no pending events, even when cloned during playback.
     return std::make_unique<ScheduledTriggerModule>(name, sampleRate, queues[0].events.size() - 1);
+}
+
+std::unique_ptr<PolyProxyModule> ScheduledTriggerModule::createPolyModuleProxy(PolyModule*) const {
+    throw std::runtime_error("ScheduledTriggerModule does not support polyphony");
 }
 
 bool ScheduledTriggerModule::scheduleTrigger(int64_t frame, float level) {

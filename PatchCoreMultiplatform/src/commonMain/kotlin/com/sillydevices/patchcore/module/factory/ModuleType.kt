@@ -50,7 +50,7 @@ public open class ModuleType(val value: String) {
     object FixedHardClip: ModuleType("FIXED_HARD_CLIP")
 
     object ScheduledTrigger: ModuleType("SCHEDULED_TRIGGER")
-    object TriggerFeedback: ModuleType("TRIGGER_FEEDBACK")
+    object TriggerCallback: ModuleType("TRIGGER_CALLBACK")
     object Keyboard: ModuleType("KEYBOARD")
     object MultiKeyboard: ModuleType("MULTI_KEYBOARD")
 }

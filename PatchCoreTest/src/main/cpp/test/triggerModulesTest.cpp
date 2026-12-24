@@ -133,17 +133,20 @@ TEST(ScheduledTriggerTest, ManualPulseUsesGapAndExpiredEventsAreNotReplayed) {
     EXPECT_EQ(lane.velocity.value[0], 1.0f);
 }
 
-TEST(TriggerFeedbackTest, ConnectedSinkRunsWithoutAudioOutputAndReportsOnlyLatestEdge) {
+TEST(TriggerCallbackTest, ConnectedSinkRunsWithoutAudioOutputAndReportsOnlyLatestEdge) {
     DefaultModuleFactory factory(nullptr, nullptr);
     ModularSynth synth(&factory, 44100);
     auto* lane = dynamic_cast<ScheduledTriggerModule*>(synth.createModule(
-            SCHEDULED_TRIGGER_MODULE_TYPE_NAME, "source", {{"capacity", ModuleParameter(2)}}));
-    auto* sink = dynamic_cast<TriggerFeedbackModule*>(synth.createModule(
-            TRIGGER_FEEDBACK_MODULE_TYPE_NAME, "monitor", {}));
+            SCHEDULED_TRIGGER_MODULE_TYPE_NAME, "source", {{SCHEDULED_TRIGGER_MODULE_PARAMETER_CAPACITY, ModuleParameter(2)}}));
+    auto* sink = dynamic_cast<TriggerCallbackModule*>(synth.createModule(
+            TRIGGER_CALLBACK_MODULE_TYPE_NAME, "monitor", {}));
     ASSERT_NE(lane, nullptr);
     ASSERT_NE(sink, nullptr);
+    EXPECT_EQ(lane->getModuleOutput(SCHEDULED_TRIGGER_MODULE_OUTPUT_OUTPUT), &lane->output);
+    EXPECT_EQ(lane->getModuleOutput(SCHEDULED_TRIGGER_MODULE_OUTPUT_VELOCITY), &lane->velocity);
+    EXPECT_EQ(sink->getModuleInput(TRIGGER_CALLBACK_MODULE_INPUT_TRIGGER), &sink->trigger);
     synth.addPatch(&lane->output, &sink->trigger);
-    TriggerFeedbackModule::Timestamp snapshot{};
+    TriggerCallbackModule::Timestamp snapshot{};
     ASSERT_FALSE(sink->getLastTrigger(snapshot));
     ASSERT_TRUE(lane->scheduleTrigger(0));
     ASSERT_TRUE(lane->scheduleTrigger(block - 1));
@@ -167,9 +170,9 @@ TEST(TriggerFeedbackTest, ConnectedSinkRunsWithoutAudioOutputAndReportsOnlyLates
     EXPECT_EQ(snapshot.timeNanos, secondTime);
 }
 
-TEST(TriggerFeedbackTest, HeldHighAcrossBlocksNeedsAnotherRisingEdge) {
-    TriggerFeedbackModule sink("monitor", 44100);
-    TriggerFeedbackModule::Timestamp snapshot{};
+TEST(TriggerCallbackTest, HeldHighAcrossBlocksNeedsAnotherRisingEdge) {
+    TriggerCallbackModule sink("monitor", 44100);
+    TriggerCallbackModule::Timestamp snapshot{};
     const int64_t start = 1LL << 34;
     sink.onStartBlock(BlockContext{block, 44100, start});
     sink.trigger.value.fill(1.0f);
@@ -187,9 +190,9 @@ TEST(TriggerFeedbackTest, HeldHighAcrossBlocksNeedsAnotherRisingEdge) {
     EXPECT_EQ(snapshot.frame, start + block + 1);
 }
 
-TEST(TriggerFeedbackTest, ConcurrentClearScheduleAndSnapshotPolling) {
+TEST(TriggerCallbackTest, ConcurrentClearScheduleAndSnapshotPolling) {
     ScheduledTriggerModule lane("source", 44100, 8);
-    TriggerFeedbackModule sink("monitor", 44100);
+    TriggerCallbackModule sink("monitor", 44100);
     std::atomic<bool> done{false};
     std::thread audio([&] {
         for (int i = 0; i < 2000; ++i) {
@@ -200,12 +203,12 @@ TEST(TriggerFeedbackTest, ConcurrentClearScheduleAndSnapshotPolling) {
         }
         done.store(true);
     });
-    TriggerFeedbackModule::Timestamp last{-1, 0};
+    TriggerCallbackModule::Timestamp last{-1, 0};
     while (!done.load()) {
         lane.clearScheduledTriggers();
         lane.trigger();
         lane.scheduleTrigger(last.frame + block * 2);
-        TriggerFeedbackModule::Timestamp current{};
+        TriggerCallbackModule::Timestamp current{};
         if (sink.getLastTrigger(current)) {
             EXPECT_GE(current.frame, last.frame);
             EXPECT_GE(current.timeNanos, last.timeNanos);
