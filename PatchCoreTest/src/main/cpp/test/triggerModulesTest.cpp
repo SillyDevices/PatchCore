@@ -59,6 +59,25 @@ TEST(ScheduledTriggerTest, ExactPulsesAndHeldVelocityAcrossBlockBoundaries) {
     }
 }
 
+TEST(ScheduledTriggerTest, AdjacentFramesKeepTheirVelocitiesAcrossBlocks) {
+    ScheduledTriggerModule lane("source", 44100);
+    ASSERT_TRUE(lane.scheduleTrigger(block - 1, 0.75f));
+    ASSERT_TRUE(lane.scheduleTrigger(block, 0.0f));
+    ASSERT_TRUE(lane.scheduleTrigger(block + 1, 0.5f));
+
+    render(lane, 0);
+    EXPECT_EQ(lane.output.value[block - 2], 0.0f);
+    EXPECT_EQ(lane.output.value[block - 1], 1.0f);
+    EXPECT_EQ(lane.velocity.value[block - 1], 0.75f);
+    render(lane, block);
+    EXPECT_EQ(lane.output.value[0], 1.0f);
+    EXPECT_EQ(lane.velocity.value[0], 0.0f);
+    EXPECT_EQ(lane.output.value[1], 1.0f);
+    EXPECT_EQ(lane.velocity.value[1], 0.5f);
+    EXPECT_EQ(lane.output.value[2], 0.0f);
+    EXPECT_EQ(lane.velocity.value[2], 0.5f);
+}
+
 TEST(ScheduledTriggerTest, RejectsInvalidInputAndReusesConsumedRingEntries) {
     ScheduledTriggerModule lane("source", 44100, 2);
     EXPECT_FALSE(lane.scheduleTrigger(-1));
@@ -68,7 +87,6 @@ TEST(ScheduledTriggerTest, RejectsInvalidInputAndReusesConsumedRingEntries) {
     ASSERT_TRUE(lane.scheduleTrigger(3));
     EXPECT_FALSE(lane.scheduleTrigger(2));
     EXPECT_FALSE(lane.scheduleTrigger(3));
-    EXPECT_FALSE(lane.scheduleTrigger(4));
     ASSERT_TRUE(lane.scheduleTrigger(block + 3));
     EXPECT_FALSE(lane.scheduleTrigger(8 * block));
     render(lane, 0);
@@ -83,10 +101,11 @@ TEST(ScheduledTriggerTest, RejectsInvalidInputAndReusesConsumedRingEntries) {
 
 TEST(ScheduledTriggerTest, SkipsStalePrefixAcrossRingWrapWithoutLosingFuturePulses) {
     ScheduledTriggerModule lane("source", 44100, 4);
-    for (int i = 0; i < 3; ++i) ASSERT_TRUE(lane.scheduleTrigger(2 * i));
+    for (int i = block - 3; i < block; ++i) ASSERT_TRUE(lane.scheduleTrigger(i));
     render(lane, 0);
+    ASSERT_EQ(lane.output.value[block - 1], 1.0f);
     for (int i = 1; i <= 4; ++i) ASSERT_TRUE(lane.scheduleTrigger(block * i, i * 0.25f));
-    render(lane, 3 * block);
+    render(lane, 3 * block); // The last high frame before disconnection must not suppress this one.
     EXPECT_EQ(lane.output.value[0], 1.0f);
     EXPECT_EQ(lane.velocity.value[0], 0.75f);
     render(lane, 4 * block);
@@ -114,7 +133,7 @@ TEST(ScheduledTriggerTest, ClearReplacesEvenAFullQueueBeforeNextRender) {
     EXPECT_EQ(lane.output.value[0], 0.0f);
 }
 
-TEST(ScheduledTriggerTest, ManualPulseUsesGapAndExpiredEventsAreNotReplayed) {
+TEST(ScheduledTriggerTest, ManualPulseUsesFirstFreeFrameAndExpiredEventsAreNotReplayed) {
     ScheduledTriggerModule lane("source", 44100);
     ASSERT_TRUE(lane.scheduleTrigger(3));
     ASSERT_TRUE(lane.scheduleTrigger(block + 1, 0.75f));
@@ -122,15 +141,49 @@ TEST(ScheduledTriggerTest, ManualPulseUsesGapAndExpiredEventsAreNotReplayed) {
     ASSERT_TRUE(lane.trigger(0.25f));
     EXPECT_FALSE(lane.trigger());
     render(lane, block); // first event missed while disconnected
-    EXPECT_EQ(lane.output.value[0], 0.0f);
+    EXPECT_EQ(lane.output.value[0], 1.0f);
+    EXPECT_EQ(lane.velocity.value[0], 0.25f);
     EXPECT_EQ(lane.output.value[1], 1.0f);
     EXPECT_EQ(lane.velocity.value[1], 0.75f);
     EXPECT_EQ(lane.output.value[2], 0.0f);
-    EXPECT_EQ(lane.output.value[3], 1.0f);
-    EXPECT_EQ(lane.velocity.value[3], 0.25f);
+    EXPECT_EQ(lane.output.value[3], 0.0f);
     render(lane, 2 * block);
     EXPECT_EQ(lane.output.value[0], 1.0f);
     EXPECT_EQ(lane.velocity.value[0], 1.0f);
+}
+
+TEST(ScheduledTriggerTest, ManualPulseOnLastFrameDoesNotBlockNextScheduledFrame) {
+    ScheduledTriggerModule lane("source", 44100);
+    for (int i = 0; i < block - 1; ++i) ASSERT_TRUE(lane.scheduleTrigger(i, 0.0f));
+    ASSERT_TRUE(lane.trigger(0.25f));
+    render(lane, 0);
+    EXPECT_EQ(lane.velocity.value[block - 2], 0.0f);
+    EXPECT_EQ(lane.output.value[block - 1], 1.0f);
+    EXPECT_EQ(lane.velocity.value[block - 1], 0.25f);
+
+    ASSERT_TRUE(lane.scheduleTrigger(block, 0.5f));
+    render(lane, block);
+    EXPECT_EQ(lane.output.value[0], 1.0f);
+    EXPECT_EQ(lane.velocity.value[0], 0.5f);
+    EXPECT_EQ(lane.output.value[1], 0.0f);
+}
+
+TEST(ScheduledTriggerTest, FullBlockDefersManualPulseWithoutReplacingScheduledEvents) {
+    ScheduledTriggerModule lane("source", 44100);
+    for (int i = 0; i <= block; ++i) ASSERT_TRUE(lane.scheduleTrigger(i, 0.5f));
+    ASSERT_TRUE(lane.trigger(0.25f));
+    render(lane, 0);
+    for (int i = 0; i < block; ++i) {
+        EXPECT_EQ(lane.output.value[i], 1.0f);
+        EXPECT_EQ(lane.velocity.value[i], 0.5f);
+    }
+    EXPECT_FALSE(lane.trigger()); // The first request is still pending.
+    render(lane, block);
+    EXPECT_EQ(lane.output.value[0], 1.0f);
+    EXPECT_EQ(lane.velocity.value[0], 0.5f);
+    EXPECT_EQ(lane.output.value[1], 1.0f);
+    EXPECT_EQ(lane.velocity.value[1], 0.25f);
+    EXPECT_EQ(lane.output.value[2], 0.0f);
 }
 
 TEST(TriggerCallbackTest, ConnectedSinkRunsWithoutAudioOutputAndReportsOnlyLatestEdge) {

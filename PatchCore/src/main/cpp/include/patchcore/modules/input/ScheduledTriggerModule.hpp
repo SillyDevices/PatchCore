@@ -47,7 +47,7 @@ public:
     std::unique_ptr<Module> clone() const override;
     std::unique_ptr<PolyProxyModule> createPolyModuleProxy(PolyModule*) const override;
 
-    // Absolute render frames, in order, with a low frame between pulses.
+    // Strictly increasing absolute frames. Adjacent events keep output high.
     bool scheduleTrigger(int64_t frame, float velocity = 1.0f);
     bool trigger(float velocity = 1.0f);
     void clearScheduledTriggers();
@@ -91,7 +91,6 @@ private:
     unsigned consumer = 0;
     FixedBuffer pulses{};
     float heldVelocity = 0.0f;
-    bool previousHigh = false;
 };
 
 #endif

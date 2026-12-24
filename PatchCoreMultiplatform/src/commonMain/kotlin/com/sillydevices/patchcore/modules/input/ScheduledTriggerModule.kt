@@ -30,9 +30,17 @@ import com.sillydevices.patchcore.module.factory.ModuleParameter
 import com.sillydevices.patchcore.module.factory.ModuleType
 
 /**
- * One lane of one-frame pulses on the synth's absolute render timeline.
+ * One trigger lane on the synth's absolute render timeline.
  * Connect it outside a PolyModule. Like other sources it only runs while reachable.
  * Submit events ahead of rendering: each block takes a snapshot of the queue.
+ *
+ * [output] is 1 on each trigger frame and 0 otherwise. Adjacent triggers form one continuous
+ * pulse, even across block boundaries. Each updates [velocity], but an edge detector sees only
+ * one rising edge. Leave a low frame between events if you need separate rising edges.
+ *
+ * Disconnecting does not clear the queue. To restart with a fresh schedule, call
+ * [clearScheduledTriggers] on the control thread before reconnecting. Let the lane and its
+ * receivers process a full block with [output] low so edge detectors can reset.
  */
 class ScheduledTriggerModule(
     name: String = "scheduledTrigger",
@@ -52,17 +60,20 @@ class ScheduledTriggerModule(
         get() = moduleContext as? ScheduledTriggerModuleContext ?: error("Trigger module not initialized")
 
     /**
-     * Enqueues an absolute [frame] in ascending order, with at least one low frame
-     * between pulses. Returns false on invalid velocity (outside 0..1), a full queue,
-     * a past frame or a spacing/order violation. Late events are dropped, never shifted.
+     * Enqueues an absolute [frame] in strictly increasing order. Returns false for a duplicate
+     * or earlier frame, a known past frame, a full queue or an invalid [velocity] (outside 0..1).
+     * Late events are dropped, never shifted.
      */
     fun scheduleTrigger(frame: Long, velocity: Float = 1f): Boolean =
         control.scheduleTrigger(frame, velocity)
 
-    /** Requests the first available gap. Returns false if already pending or velocity is invalid. */
+    /** Requests the first unscheduled frame. Returns false if already pending or velocity is invalid. */
     fun trigger(velocity: Float = 1f): Boolean = control.trigger(velocity)
 
-    /** Reopens the full queue immediately. Does not change a block already being processed. */
+    /**
+     * Cancels pending scheduled and manual triggers and immediately frees the queue for reuse.
+     * Does not change a prepared block or clear the held [velocity].
+     */
     fun clearScheduledTriggers() = control.clearScheduledTriggers()
 
     override fun createFrom(parentContext: PatchModuleContext) {

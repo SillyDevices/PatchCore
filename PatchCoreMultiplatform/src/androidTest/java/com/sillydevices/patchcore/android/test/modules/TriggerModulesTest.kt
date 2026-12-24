@@ -287,6 +287,25 @@ class TriggerModulesTest : BaseTest() {
     }
 
     @Test
+    fun adjacentTriggersAcrossBlockBoundaryProduceOneRisingEdge() {
+        val synth = patchCore.createSynth(TestSynth())
+        try {
+            val boundary = synth.renderFrame + synth.frameSize
+            assertTrue(synth.source.scheduleTrigger(boundary - 1, 0.75f))
+            assertTrue(synth.source.scheduleTrigger(boundary, 0.5f))
+            render(synth)
+            val first = checkNotNull(synth.feedback.lastTrigger)
+            assertEquals(boundary - 1, first.frame)
+            render(synth)
+            assertEquals(first, synth.feedback.lastTrigger)
+            val next = fire(synth)
+            assertEquals(next, checkNotNull(synth.feedback.lastTrigger).frame)
+        } finally {
+            synth.release()
+        }
+    }
+
+    @Test
     fun scheduleAndReadLastTriggerWithoutConnectingAudioOutput() {
         val synth = patchCore.createSynth(TestSynth())
         try {
@@ -296,7 +315,7 @@ class TriggerModulesTest : BaseTest() {
             val target = synth.renderFrame + synth.frameSize + 3
             assertNull(feedback.lastTrigger)
             assertTrue(source.scheduleTrigger(target, 0.75f))
-            assertFalse(source.scheduleTrigger(target + 1))
+            assertFalse(source.scheduleTrigger(target))
             assertTrue(source.scheduleTrigger(target + 2))
             assertFalse(source.scheduleTrigger(target + 4))
 

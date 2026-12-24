@@ -41,6 +41,9 @@ data class TriggerTimestamp(val frame: Long, val timeNanos: Long)
  * Placement inside a nested `PatchModule` or a `PolyModule` is not supported. To monitor a trigger
  * generated inside a patch, expose the signal as a patch output and connect it to [trigger]
  * in the synth's graph.
+ *
+ * Disconnecting does not reset the edge detector. After reconnecting, let the module process
+ * a low [trigger] level before the next pulse so it can detect a new rising edge.
  */
 class TriggerCallbackModule(name: String = "triggerCallback") :
     FactoryModule(name, ModuleType.TriggerCallback) {

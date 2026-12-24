@@ -57,8 +57,7 @@ std::unique_ptr<PolyProxyModule> ScheduledTriggerModule::createPolyModuleProxy(P
 bool ScheduledTriggerModule::scheduleTrigger(int64_t frame, float level) {
     if (!std::isfinite(level) || level < 0.0f || level > 1.0f) return false;
     std::lock_guard<std::mutex> lock(controlMutex);
-    if (frame < earliestFrame.load(std::memory_order_relaxed) ||
-        (lastScheduled >= 0 && frame - lastScheduled < 2)) return false;
+    if (frame <= lastScheduled || frame < earliestFrame.load(std::memory_order_relaxed)) return false;
 
     auto& queue = queues[producer];
     const auto write = queue.write.load(std::memory_order_relaxed);
@@ -121,31 +120,26 @@ void ScheduledTriggerModule::onStartBlock(const BlockContext& context) {
     auto& queue = queues[consumer];
     const auto first = queue.read.load(std::memory_order_relaxed);
     const auto write = queue.write.load(std::memory_order_acquire);
-    auto read = queue.skipExpired(first, write, start + (previousHigh ? 1 : 0));
+    auto read = queue.skipExpired(first, write, start);
     while (read != write) {
         const auto& event = queue.events[read];
         if (event.frame >= end) break;
         pulses[event.frame - start] = event.velocity;
         read = (read + 1) % queue.events.size();
     }
-    const bool nextBlockStartsHigh = read != write && queue.events[read].frame == end;
     if (read != first) queue.read.store(read, std::memory_order_release);
 
-    // Manual triggers use the first free gap, never moving a timed event.
+    // A manual trigger stays pending if every frame in this block is scheduled.
     const float immediate = queue.immediate.load(std::memory_order_acquire);
     if (immediate >= 0.0f) {
         for (int i = 0; i < context.blockSize; ++i) {
-            const bool before = i == 0 ? previousHigh : pulses[i - 1] >= 0.0f;
-            const bool after = i + 1 == context.blockSize ? nextBlockStartsHigh : pulses[i + 1] >= 0.0f;
-            if (!before && pulses[i] < 0.0f && !after) {
+            if (pulses[i] < 0.0f) {
                 pulses[i] = immediate;
                 queue.immediate.store(-1.0f, std::memory_order_release);
                 break;
             }
         }
     }
-    previousHigh = pulses[context.blockSize - 1] >= 0.0f;
-    if (previousHigh) earliestFrame.store(end + 1, std::memory_order_relaxed);
 }
 
 void ScheduledTriggerModule::processSample(int sampleIndex) {
