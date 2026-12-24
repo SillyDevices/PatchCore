@@ -27,6 +27,7 @@ import com.sillydevices.patchcore.context.PatchModuleContext
 import com.sillydevices.patchcore.module.factory.ModuleParameter
 import com.sillydevices.patchcore.module.factory.ModuleType
 import com.sillydevices.patchcore.module.io.user.BooleanUserInput
+import com.sillydevices.patchcore.module.io.user.DiscreteUserInput
 import com.sillydevices.patchcore.module.io.user.EnumUserInput
 import com.sillydevices.patchcore.module.io.user.FloatUserInput
 
@@ -43,11 +44,15 @@ abstract class FactoryModule(name: String, val moduleType: ModuleType): Module(n
         registerUserInput(input)
         return input
     }
-    protected fun <T : Enum<T>> registerEnumUserInput(name: String): EnumUserInput<T> {
-        val input = EnumUserInput<T>(this.name, name)
-        registerUserInput(input)
-        return input
-    }
+
+    protected fun <T> registerDiscreteUserInput(name: String, encode: (T) -> Int): DiscreteUserInput<T> =
+        registerUserInput(DiscreteUserInput(this.name, name, encode))
+
+    protected fun registerIntUserInput(name: String): DiscreteUserInput<Int> =
+        registerDiscreteUserInput(name) { it }
+
+    protected fun <T : Enum<T>> registerEnumUserInput(name: String): EnumUserInput<T> =
+        registerUserInput(EnumUserInput<T>(this.name, name))
 
     public override fun createFrom(parentContext: PatchModuleContext) {
         val pointer = parentContext.createModule(this)

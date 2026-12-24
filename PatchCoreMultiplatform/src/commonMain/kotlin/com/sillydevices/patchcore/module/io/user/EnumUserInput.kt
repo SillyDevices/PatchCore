@@ -24,17 +24,16 @@ package com.sillydevices.patchcore.module.io.user
 
 import com.sillydevices.patchcore.module.io.user.proxy.ExposedModuleEnumUserInput
 
-open class EnumUserInput<T : Enum<T>>(moduleName: String, name: String): UserInputImpl(moduleName, name) {
+open class EnumUserInput<T : Enum<T>>(moduleName: String, name: String) :
+    DiscreteUserInput<Enum<T>>(moduleName, name, { it.ordinal }) {
 
-    open fun setValue(value: Enum<T>) {
-        context.setEnumUserInputValue(value.ordinal)
-    }
+    // Keep the original Enum-typed method signatures for existing callers.
+    override fun setValue(value: Enum<T>) = super.setValue(value)
 
-    infix fun set(value: Enum<T>) {
-        setValue(value)
-    }
+    final override infix fun set(value: Enum<T>) = setValue(value)
 
-    override fun <R: UserInput> createExposed(moduleName: String, withName: String): R {
+    @Suppress("UNCHECKED_CAST")
+    override fun <R : UserInput> createExposed(moduleName: String, withName: String): R {
         return ExposedModuleEnumUserInput(moduleName, withName, this) as R
     }
 }
