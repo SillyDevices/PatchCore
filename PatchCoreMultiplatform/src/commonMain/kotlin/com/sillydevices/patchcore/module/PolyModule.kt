@@ -38,6 +38,7 @@ open class PolyModule(name: String, val polyphonyCount: Int = 2): PatchModule(na
         if (parentContext is PolyModuleContext) {
             throw IllegalStateException("Cannot create PolyModule from another PolyModule")
         }
+        forEachCallback { error("Callback ${it.moduleName}.${it.name} cannot be used in PolyModule") }
         val pointer = parentContext.createPolyModule(this)
         val newPointer = parentContext.addModule(pointer, name = this.name)
         val newContext = parentContext.getContextFactory().createPolyModuleContext(newPointer, parentContext)

@@ -26,6 +26,8 @@ import com.sillydevices.patchcore.context.EmptyModuleContext
 import com.sillydevices.patchcore.context.ModuleContext
 import com.sillydevices.patchcore.context.PatchModuleContext
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.module.io.callback.CallbackEventReader
+import com.sillydevices.patchcore.module.io.callback.ModuleCallback
 import com.sillydevices.patchcore.module.io.input.ModuleInput
 import com.sillydevices.patchcore.module.io.output.ModuleOutput
 import com.sillydevices.patchcore.module.io.user.UserInput
@@ -35,6 +37,17 @@ abstract class Module(val name: String) {
     protected val registeredInputs = mutableListOf<ModuleInput>()
     protected val registeredOutputs = mutableListOf<ModuleOutput>()
     protected val registeredUserInputs = mutableListOf<UserInput>()
+
+    private val callbacks = mutableListOf<ModuleCallback<*>>()
+
+    protected fun <T> registerCallback(name: String, decode: (CallbackEventReader) -> T): ModuleCallback<T> {
+        require(callbacks.none { it.name == name }) { "Duplicate callback $name" }
+        return ModuleCallback(this.name, name, decode).also { callbacks.add(it) }
+    }
+
+    internal open fun forEachCallback(action: (ModuleCallback<*>) -> Unit) {
+        callbacks.forEach(action)
+    }
 
     protected fun registerInput(name: String): ModuleInput {
         val input = ModuleInput(this.name, name)
@@ -71,9 +84,30 @@ abstract class Module(val name: String) {
             throw IllegalStateException("Module context is already set. Cannot apply context again.")
         }
         this.moduleContext = context
+        for (callback in callbacks) {
+            callback.applyParentContext(context.getModuleCallbackPointer(callback), context)
+        }
     }
 
-    //Context and so on
+    // Run each phase across the whole graph before starting the next one.
+    internal open fun onInitialized() {
+        callbacks.forEach { it.activate() }
+    }
+
+    internal open fun checkCanClose() {
+        callbacks.forEach {
+            check(!it.isDeliveryThread()) { "Cannot release a synth from its callback" }
+        }
+    }
+
+    internal open fun onClosing() {
+        callbacks.forEach { it.close() }
+    }
+
+    internal open fun onClosed() {
+        callbacks.forEach { it.awaitClosed() }
+    }
+
     internal abstract fun createFrom(context: PatchModuleContext)
 
     open val pointer: ModulePointer

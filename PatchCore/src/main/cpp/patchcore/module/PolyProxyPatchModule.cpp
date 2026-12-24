@@ -39,6 +39,11 @@ PolyProxyPatchModule::PolyProxyPatchModule(ModuleFactory *factory, const PatchMo
         this->modulesToProxy.push_back(self);
     }
 
+    // A prebuilt patch needs the same proxies as one populated via createModule().
+    for (const auto& child : module->_modules) {
+        polyProxies.push_back(child->createPolyModuleProxy(this));
+    }
+
     auto inputs = module->getModuleInputs();
     for (const auto& input : inputs) {
         polyProxyInputs.push_back(std::make_unique<PolyProxyInput>(input.second, modulesToProxy));
@@ -88,6 +93,14 @@ const std::unordered_map<std::string, UserInput *>& PolyProxyPatchModule::getUse
 
 UserInput *PolyProxyPatchModule::getUserInput(const std::string& inputName) {
     return PolyModule::getUserInput(inputName);
+}
+
+const std::unordered_map<std::string, BaseModuleCallback*>& PolyProxyPatchModule::getCallbacks() const {
+    return PolyModule::getCallbacks();
+}
+
+BaseModuleCallback* PolyProxyPatchModule::getCallback(const std::string& callbackName) const {
+    return PolyModule::getCallback(callbackName);
 }
 
 

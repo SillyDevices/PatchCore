@@ -24,6 +24,7 @@ add_library( # Sets the name of the library.
         jni/factory/ModuleFactoryJni.cpp
 
         jni/module/ModuleJni.cpp
+        jni/module/ModuleCallbackJni.cpp
         jni/module/PatchModuleJni.cpp
         jni/module/PolyModuleJni.cpp
         jni/module/UserInputJni.cpp

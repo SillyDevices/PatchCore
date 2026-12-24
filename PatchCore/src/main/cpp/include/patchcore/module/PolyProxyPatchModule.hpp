@@ -54,6 +54,9 @@ public:
 
     const std::unordered_map<std::string, UserInput *>& getUserInputs() const override;
     UserInput *getUserInput(const std::string& inputName) override;
+
+    const std::unordered_map<std::string, BaseModuleCallback*>& getCallbacks() const override;
+    BaseModuleCallback* getCallback(const std::string& callbackName) const override;
 };
 
 #endif //PATCHCORE_POLYPROXYPATCHMODULE_HPP

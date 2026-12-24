@@ -23,6 +23,7 @@
 package com.sillydevices.patchcore.test
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,12 +57,9 @@ class NativeInstrumentedTest {
     fun runSingleNativeTest() {
         loadLibrary()
 
-//        val testName = "PatchModuleTest.PatchModuleBasicTest"
-//        val testName = "PatchModuleTest.interolatedUserInputTest"
-//        val testName = "KeyboardTest.monoKeyboardTwoKeysCvTest1"
-//        val testName = "PerformanceTest.PatchModulePerformanceTest"
-//        val testName = "GraphRouterTest.*"
-        val testName = "GraphRouterTest.LoopStageWithPatchModuleDoesNotAddMoreThanOneSampleDelay"
+        // adb shell am instrument ... -e gtest_filter 'CallbackQueueTest.*' ...
+        val testName = InstrumentationRegistry.getArguments().getString("gtest_filter")
+            ?: "GraphRouterTest.LoopStageWithPatchModuleDoesNotAddMoreThanOneSampleDelay"
 
         if (runSingleNativeTest(testName) != 0) {
             throw RuntimeException("Native test '$testName' failed")

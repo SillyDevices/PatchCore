@@ -34,6 +34,7 @@ extern "C" {
 uintptr_t moduleGetModuleOutput(uintptr_t module_pointer, char* output_name);
 uintptr_t moduleGetModuleInput(uintptr_t module_pointer, char* input_name);
 uintptr_t moduleGetUserInput(uintptr_t module_pointer, char* input_name);
+uintptr_t moduleGetModuleCallback(uintptr_t module_pointer, const char* callback_name);
 
 
 #ifdef __cplusplus

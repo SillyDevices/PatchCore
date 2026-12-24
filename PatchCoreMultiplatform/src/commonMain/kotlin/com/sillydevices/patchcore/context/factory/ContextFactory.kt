@@ -22,6 +22,8 @@
 
 package com.sillydevices.patchcore.context.factory
 
+import com.sillydevices.patchcore.context.ModuleCallbackContext
+import com.sillydevices.patchcore.context.ModuleCallbackContextImpl
 import com.sillydevices.patchcore.context.ModuleContext
 import com.sillydevices.patchcore.context.ModuleContextImpl
 import com.sillydevices.patchcore.context.PatchCoreContext
@@ -34,6 +36,7 @@ import com.sillydevices.patchcore.context.UserInputContext
 import com.sillydevices.patchcore.context.UserInputContextImpl
 import com.sillydevices.patchcore.context.modules.IndicatorModuleContext
 import com.sillydevices.patchcore.context.modules.KeyboardModuleContext
+import com.sillydevices.patchcore.internal.pointers.ModuleCallbackPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
 import com.sillydevices.patchcore.internal.pointers.UserInputPointer
 import com.sillydevices.patchcore.module.Module
@@ -53,6 +56,7 @@ interface ContextFactory {
     fun createModuleContext(pointer: ModulePointer, parentContext: PatchModuleContext): ModuleContext
 
     fun createUserInputContext(pointer: UserInputPointer): UserInputContext
+    fun createModuleCallbackContext(pointer: ModuleCallbackPointer): ModuleCallbackContext
 
     fun <T : ModuleContext> createModuleContext(
         moduleClass: KClass<T>,
@@ -109,6 +113,10 @@ class ContextFactoryImpl(
 
     override fun createUserInputContext(pointer: UserInputPointer): UserInputContext {
         return UserInputContextImpl(pointer)
+    }
+
+    override fun createModuleCallbackContext(pointer: ModuleCallbackPointer): ModuleCallbackContext {
+        return ModuleCallbackContextImpl(pointer, this)
     }
 
     override fun <T : ModuleContext> createModuleContext(

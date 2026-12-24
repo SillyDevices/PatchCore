@@ -52,12 +52,25 @@ open class ModularSynth(): PatchModule("synth") {
 
     override fun applyContext(context: ModuleContext) {
         context as? ModularSynthContext ?: throw IllegalArgumentException("Context must be of type ModularSynthContext not ${context::class.simpleName}")
-        super.applyContext(context)
+        check(moduleContext !== context) { "ModularSynth already initialized" }
+        try {
+            super.applyContext(context)
+            onInitialized()
+        } catch (failure: Throwable) {
+            // Binding or initialization can fail partway through the graph.
+            if (moduleContext === context && !released) release()
+            throw failure
+        }
     }
 
+    /** Stop rendering first. Call on the control thread, not from a delivery handler. */
     fun release() {
         val context = synthContext
+        checkCanClose()
         released = true
+        // Stop the whole graph before waiting for any module. Only the root owns native deletion.
+        onClosing()
+        onClosed()
         context.release()
     }
 }

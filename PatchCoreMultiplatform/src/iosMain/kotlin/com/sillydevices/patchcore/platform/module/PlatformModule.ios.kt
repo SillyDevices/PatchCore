@@ -22,10 +22,12 @@
 
 package com.sillydevices.patchcore.platform.module
 
+import com.sillydevices.patchcore.internal.pointers.ModuleCallbackPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
 import com.sillydevices.patchcore.internal.pointers.UserInputPointer
+import com.sillydevices.patchcore.ios.wrappers.moduleGetModuleCallback
 import com.sillydevices.patchcore.ios.wrappers.moduleGetModuleInput
 import com.sillydevices.patchcore.ios.wrappers.moduleGetModuleOutput
 import com.sillydevices.patchcore.ios.wrappers.moduleGetUserInput
@@ -51,6 +53,12 @@ actual object PlatformModule {
     actual fun getUserInput(modulePointer: ModulePointer, userInputName: String): UserInputPointer {
         return UserInputPointer(
             moduleGetUserInput(modulePointer.nativePointer, userInputName.cstr)
+        )
+    }
+
+    actual fun getModuleCallback(modulePointer: ModulePointer, callbackName: String): ModuleCallbackPointer {
+        return ModuleCallbackPointer(
+            moduleGetModuleCallback(modulePointer.nativePointer, callbackName)
         )
     }
 }

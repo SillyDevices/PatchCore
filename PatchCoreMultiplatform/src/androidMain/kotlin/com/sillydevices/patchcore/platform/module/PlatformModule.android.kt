@@ -23,6 +23,7 @@
 package com.sillydevices.patchcore.platform.module
 
 import com.sillydevices.patchcore.android.jni.module.ModuleJni
+import com.sillydevices.patchcore.internal.pointers.ModuleCallbackPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
@@ -46,6 +47,12 @@ actual object PlatformModule {
     actual fun getUserInput(modulePointer: ModulePointer, userInputName: String): UserInputPointer {
         return UserInputPointer(
             ModuleJni.moduleGetUserInput(modulePointer.nativePointer, userInputName)
+        )
+    }
+
+    actual fun getModuleCallback(modulePointer: ModulePointer, callbackName: String): ModuleCallbackPointer {
+        return ModuleCallbackPointer(
+            ModuleJni.moduleGetModuleCallback(modulePointer.nativePointer, callbackName)
         )
     }
 }

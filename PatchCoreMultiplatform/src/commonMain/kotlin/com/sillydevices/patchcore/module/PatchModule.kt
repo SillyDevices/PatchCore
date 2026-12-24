@@ -29,6 +29,7 @@ import com.sillydevices.patchcore.module.dsl.delegates.ModuleDelegate
 import com.sillydevices.patchcore.module.dsl.delegates.ModuleInputDelegate
 import com.sillydevices.patchcore.module.dsl.delegates.ModuleOutputDelegate
 import com.sillydevices.patchcore.module.dsl.delegates.ModuleUserInputDelegate
+import com.sillydevices.patchcore.module.io.callback.ModuleCallback
 import com.sillydevices.patchcore.module.io.input.ModuleInput
 import com.sillydevices.patchcore.module.io.input.ExposedModuleInput
 import com.sillydevices.patchcore.module.io.output.ModuleOutput
@@ -279,6 +280,31 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
             context.addPatch(connection.output, connection.input)
             activePatch.connections.add(connection)
         }
+    }
+
+    internal override fun forEachCallback(action: (ModuleCallback<*>) -> Unit) {
+        super.forEachCallback(action)
+        modules.forEach { it.forEachCallback(action) }
+    }
+
+    internal override fun onInitialized() {
+        super.onInitialized()
+        modules.forEach { it.onInitialized() }
+    }
+
+    internal override fun checkCanClose() {
+        super.checkCanClose()
+        modules.forEach { it.checkCanClose() }
+    }
+
+    internal override fun onClosing() {
+        super.onClosing()
+        modules.forEach { it.onClosing() }
+    }
+
+    internal override fun onClosed() {
+        modules.forEach { it.onClosed() }
+        super.onClosed()
     }
 
     override fun applyContext(context: ModuleContext) {

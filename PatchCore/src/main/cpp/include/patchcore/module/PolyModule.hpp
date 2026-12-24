@@ -72,6 +72,10 @@ public:
     size_t getActiveVoiceCount() const;
     void setActiveVoiceCount(size_t count);
 
+private:
+    template<class MakeModule>
+    Module* addToVoices(MakeModule makeModule, const Module* prototype = nullptr);
+
 protected:
     std::vector<std::unique_ptr<PatchModule>> _voices;
     std::vector<PatchModule*> voices;

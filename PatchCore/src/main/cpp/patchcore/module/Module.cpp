@@ -21,6 +21,7 @@
  */
 
 #include "patchcore/module/Module.hpp"
+#include "patchcore/module/callback/ModuleCallback.hpp"
 #include "patchcore/module/PolyModule.hpp"
 #include "patchcore/module/PolyProxyModule.hpp"
 
@@ -65,6 +66,23 @@ UserInput *Module::getUserInput(const std::string& inputName) {
     return input;
 }
 
+void Module::registerCallback(BaseModuleCallback& callback, const std::string& withName) {
+    const auto& key = withName.empty() ? callback.getName() : withName;
+    if (!callbacks.emplace(key, &callback).second) {
+        throw std::invalid_argument("Duplicate module callback: " + key);
+    }
+}
+
+const std::unordered_map<std::string, BaseModuleCallback*>& Module::getCallbacks() const {
+    return callbacks;
+}
+
+BaseModuleCallback* Module::getCallback(const std::string& callbackName) const {
+    const auto& ports = getCallbacks();
+    const auto it = ports.find(callbackName);
+    return it == ports.end() ? nullptr : it->second;
+}
+
 void Module::onStartBlock(const BlockContext& context) {
     for (auto &input : uniqueInputs) {
         input->prepareBlock(context);
@@ -96,7 +114,14 @@ const std::vector<FloatUserInput *> &Module::getInterpolatedInputs() {
     return interpolatedInputs;
 }
 
+void Module::requireNoCallbacksForDefaultProxy() const {
+    if (!getCallbacks().empty()) {
+        throw std::runtime_error("Module " + name + " has callbacks and requires a custom polyphonic proxy");
+    }
+}
+
 std::unique_ptr<PolyProxyModule> Module::createPolyModuleProxy(PolyModule* polyModule) const {
+    requireNoCallbacksForDefaultProxy();
     return std::make_unique<PolyProxyModule>(this, polyModule);
 }
 

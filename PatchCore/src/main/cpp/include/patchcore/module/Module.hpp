@@ -38,6 +38,7 @@
 #include <string>
 #include <vector>
 
+class BaseModuleCallback;
 class PolyModule;
 class PolyProxyModule;
 
@@ -61,6 +62,9 @@ public:
     virtual const std::unordered_map<std::string, UserInput *>& getUserInputs() const;
     virtual UserInput* getUserInput(const std::string& inputName);
     virtual const std::vector<FloatUserInput *>& getInterpolatedInputs();
+
+    virtual const std::unordered_map<std::string, BaseModuleCallback*>& getCallbacks() const;
+    virtual BaseModuleCallback* getCallback(const std::string& callbackName) const;
 
     virtual std::unique_ptr<Module> clone() const = 0;
     //TODO rename to createPolyProxyModule
@@ -113,6 +117,9 @@ protected:
         input.setModule(this);
     }
 
+    virtual void registerCallback(BaseModuleCallback& callback, const std::string& withName = "") final;
+    void requireNoCallbacksForDefaultProxy() const;
+
     void copyIOs(const Module& other) {
         for (auto &input: other.inputs) {
             getModuleInput(input.second->getName())->value = input.second->value;
@@ -161,6 +168,7 @@ protected:
     std::string name;
 
 private:
+    std::unordered_map<std::string, BaseModuleCallback*> callbacks;
     bool _hasProxyOutputs = false;
 };
 
