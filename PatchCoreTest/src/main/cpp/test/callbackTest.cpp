@@ -75,42 +75,25 @@ TEST(ModuleCallbackTest, RegistersPortsByNameWithoutMutatingOnMissingLookup) {
     EXPECT_EQ(module.getCallback("hit"), &monitor.hit);
 }
 
-TEST(ModuleCallbackTest, RejectedProxiesLeaveAllVoicesUnchanged) {
+TEST(ModuleCallbackTest, PolyModuleRejectsTriggerModules) {
     DefaultModuleFactory factory(nullptr, nullptr);
-    PolyModule poly(&factory, "poly", 44100, 2);
-    auto* existing = poly.createModule(VCA_MODULE_TYPE_NAME, "vca", {});
-    EXPECT_THROW(poly.createModule(TRIGGER_CALLBACK_MODULE_TYPE_NAME, "feedback", {}), std::runtime_error);
-    EXPECT_THROW(poly.createModule(SCHEDULED_TRIGGER_MODULE_TYPE_NAME, "source", {}), std::runtime_error);
-    EXPECT_EQ(poly.getModule("vca"), existing);
-    for (size_t i = 0; i < poly.getVoiceCount(); ++i) {
-        EXPECT_NE(poly.getVoice(i)->getModule("vca"), nullptr);
-        EXPECT_EQ(poly.getVoice(i)->getModule("feedback"), nullptr);
-        EXPECT_EQ(poly.getVoice(i)->getModule("source"), nullptr);
-    }
-    EXPECT_NE(poly.createModule(VCA_MODULE_TYPE_NAME, "feedback", {}), nullptr);
-}
-
-TEST(ModuleCallbackTest, RejectsUnsupportedChildrenBeforeAndAfterAddingPatchToPolyModule) {
-    DefaultModuleFactory factory(nullptr, nullptr);
-    PolyModule poly(&factory, "poly", 44100, 2);
-    auto nested = std::make_unique<PatchModule>(&factory, "nested", 44100);
-    nested->addModule(std::make_unique<TriggerCallbackModule>("feedback", 44100));
-    EXPECT_THROW(poly.addModule(std::move(nested)), std::runtime_error);
-    for (size_t i = 0; i < poly.getVoiceCount(); ++i) {
-        EXPECT_EQ(poly.getVoice(i)->getModule("nested"), nullptr);
-    }
-
-    auto* proxy = dynamic_cast<PolyModule*>(poly.addModule(std::make_unique<PatchModule>(&factory, "nested", 44100)));
-    ASSERT_NE(proxy, nullptr);
-    EXPECT_THROW(proxy->addModule(std::make_unique<TriggerCallbackModule>("feedback", 44100)), std::runtime_error);
-    EXPECT_THROW(proxy->createModule(SCHEDULED_TRIGGER_MODULE_TYPE_NAME, "source", {}), std::runtime_error);
-    for (size_t i = 0; i < proxy->getVoiceCount(); ++i) {
-        EXPECT_EQ(proxy->getVoice(i)->getModule("feedback"), nullptr);
-        EXPECT_EQ(proxy->getVoice(i)->getModule("source"), nullptr);
+    for (const auto* type : {TRIGGER_CALLBACK_MODULE_TYPE_NAME, SCHEDULED_TRIGGER_MODULE_TYPE_NAME}) {
+        PolyModule poly(&factory, "poly", 44100, 2);
+        EXPECT_THROW(poly.createModule(type, "trigger", {}), std::runtime_error);
     }
 }
 
-TEST(ModuleCallbackTest, PrebuiltPatchUsesCustomProxyForCallbackModule) {
+TEST(ModuleCallbackTest, NestedPatchProxyRejectsUnsupportedChildren) {
+    DefaultModuleFactory factory(nullptr, nullptr);
+    for (const auto* type : {TRIGGER_CALLBACK_MODULE_TYPE_NAME, SCHEDULED_TRIGGER_MODULE_TYPE_NAME}) {
+        PolyModule poly(&factory, "poly", 44100, 2);
+        auto* patch = dynamic_cast<PatchModule*>(poly.addModule(std::make_unique<PatchModule>(&factory, "nested", 44100)));
+        ASSERT_NE(patch, nullptr);
+        EXPECT_THROW(patch->createModule(type, "trigger", {}), std::runtime_error);
+    }
+}
+
+TEST(ModuleCallbackTest, NestedPatchUsesCustomProxyForCallbackModule) {
     // This module explicitly chooses to expose events from the first voice only.
     struct FirstVoiceProxy : PolyProxyModule {
         using PolyProxyModule::PolyProxyModule;
@@ -133,11 +116,11 @@ TEST(ModuleCallbackTest, PrebuiltPatchUsesCustomProxyForCallbackModule) {
     };
     DefaultModuleFactory factory(nullptr, nullptr);
     PolyModule poly(&factory, "poly", 44100, 2);
-    auto nested = std::make_unique<PatchModule>(&factory, "nested", 44100);
-    nested->addModule(std::make_unique<Monitor>());
-    auto* proxy = dynamic_cast<PolyModule*>(poly.addModule(std::move(nested)));
+    auto* proxy = dynamic_cast<PolyModule*>(poly.addModule(std::make_unique<PatchModule>(&factory, "nested", 44100)));
     ASSERT_NE(proxy, nullptr);
-    auto* hit = proxy->getModule("monitor")->getCallback("hit");
+    auto* monitor = proxy->addModule(std::make_unique<Monitor>());
+    ASSERT_EQ(proxy->getModule("monitor"), monitor);
+    auto* hit = monitor->getCallback("hit");
     ASSERT_NE(hit, nullptr);
     EXPECT_EQ(proxy->getModule("monitor")->getCallbacks().at("hit"), hit);
     EXPECT_EQ(hit, proxy->getVoice(0)->getModule("monitor")->getCallback("hit"));

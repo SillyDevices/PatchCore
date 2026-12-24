@@ -56,6 +56,7 @@ public:
     //PatchModule specific
 public:
     virtual Module* createModule(const std::string& moduleTypeName, const std::string& moduleName, const std::map<std::string, ModuleParameter>& parameters) override;
+    // Add a PatchModule while empty, then populate it through the returned proxy.
     virtual Module* addModule(std::unique_ptr<Module> module) override;
     virtual void clearModules() override;
     virtual Module* getModule(const std::string& moduleName) const override;
@@ -71,10 +72,6 @@ public:
 
     size_t getActiveVoiceCount() const;
     void setActiveVoiceCount(size_t count);
-
-private:
-    template<class MakeModule>
-    Module* addToVoices(MakeModule makeModule, const Module* prototype = nullptr);
 
 protected:
     std::vector<std::unique_ptr<PatchModule>> _voices;

@@ -119,18 +119,13 @@ void PatchModule::processBlock() {
     }
 }
 
-std::unique_ptr<Module> PatchModule::makeModule(const std::string& moduleTypeName, const std::string& moduleName,
-                                                const std::map<std::string, ModuleParameter>& parameters) const {
+Module* PatchModule::createModule(const std::string& moduleTypeName, const std::string& moduleName,
+                                 const std::map<std::string, ModuleParameter>& parameters) {
     auto module = _factory->createModule(moduleTypeName, moduleName, sampleRate, parameters);
     if (module == nullptr) {
         throw std::runtime_error("Module creation failed for type: " + moduleTypeName);
     }
-    return module;
-}
-
-Module* PatchModule::createModule(const std::string& moduleTypeName, const std::string& moduleName,
-                                 const std::map<std::string, ModuleParameter>& parameters) {
-    return addModule(makeModule(moduleTypeName, moduleName, parameters));
+    return addModule(std::move(module));
 }
 
 Module* PatchModule::addModule(std::unique_ptr<Module> module) {

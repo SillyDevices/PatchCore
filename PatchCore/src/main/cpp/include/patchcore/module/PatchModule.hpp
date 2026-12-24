@@ -101,11 +101,6 @@ public:
 protected:
     std::mutex _mutex;
 private:
-    friend class PolyModule;
-    friend class PolyProxyPatchModule;
-    std::unique_ptr<Module> makeModule(const std::string& moduleTypeName, const std::string& moduleName,
-                                       const std::map<std::string, ModuleParameter>& parameters) const;
-
     ModuleFactory* _factory;
 
     std::mutex routerMutex;

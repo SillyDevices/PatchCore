@@ -39,11 +39,6 @@ PolyProxyPatchModule::PolyProxyPatchModule(ModuleFactory *factory, const PatchMo
         this->modulesToProxy.push_back(self);
     }
 
-    // A prebuilt patch needs the same proxies as one populated via createModule().
-    for (const auto& child : module->_modules) {
-        polyProxies.push_back(child->createPolyModuleProxy(this));
-    }
-
     auto inputs = module->getModuleInputs();
     for (const auto& input : inputs) {
         polyProxyInputs.push_back(std::make_unique<PolyProxyInput>(input.second, modulesToProxy));

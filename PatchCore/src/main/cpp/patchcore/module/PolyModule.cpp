@@ -181,40 +181,26 @@ UserInput *PolyModule::exposeUserInput(UserInput *input, const std::string &with
     return castedExposedUserInput;
 }
 
-template<class MakeModule>
-Module* PolyModule::addToVoices(MakeModule makeModule, const Module* prototype) {
+Module *PolyModule::createModule(const std::string &moduleTypeName, const std::string &moduleName,
+                                 const std::map<std::string, ModuleParameter> &parameters) {
     if (voices.empty()) throw std::runtime_error("PolyModule has no voices");
 
-    // Proxies look up their modules by name. Make them visible to getModule(),
-    // but keep them out of the routers until the entire proxy tree succeeds.
-    size_t added = 0;
-    try {
-        for (auto* voice : voices) {
-            voice->_modules.push_back(makeModule(*voice));
-            ++added;
-        }
-        if (!prototype) prototype = voices.back()->_modules.back().get();
-        polyProxies.push_back(prototype->createPolyModuleProxy(this));
-    } catch (...) {
-        while (added > 0) voices[--added]->_modules.pop_back();
-        throw;
+    Module* module = nullptr;
+    for (auto& voice : voices) {
+        module = voice->createModule(moduleTypeName, moduleName, parameters);
     }
-
-    for (auto* voice : voices) {
-        voice->_router.addModule(voice->_modules.back().get());
-    }
+    polyProxies.push_back(module->createPolyModuleProxy(this));
     return polyProxies.back().get();
 }
 
-Module *PolyModule::createModule(const std::string &moduleTypeName, const std::string &moduleName,
-                                 const std::map<std::string, ModuleParameter> &parameters) {
-    return addToVoices([&](PatchModule& voice) {
-        return voice.makeModule(moduleTypeName, moduleName, parameters);
-    });
-}
-
 Module *PolyModule::addModule(std::unique_ptr<Module> module) {
-    return addToVoices([&](PatchModule&) { return module->clone(); }, module.get());
+    if (voices.empty()) throw std::runtime_error("PolyModule has no voices");
+
+    for (auto& voice : voices) {
+        voice->addModule(module->clone());
+    }
+    polyProxies.push_back(module->createPolyModuleProxy(this));
+    return polyProxies.back().get();
 }
 
 void PolyModule::clearModules() {
