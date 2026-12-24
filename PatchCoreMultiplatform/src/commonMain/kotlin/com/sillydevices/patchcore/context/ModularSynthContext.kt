@@ -25,12 +25,25 @@ package com.sillydevices.patchcore.context
 import com.sillydevices.patchcore.context.factory.ContextFactory
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
 import com.sillydevices.patchcore.module.factory.ModuleFactory
+import com.sillydevices.patchcore.platform.PlatformModularSynth
 
-interface ModularSynthContext: PatchModuleContext
+interface ModularSynthContext : PatchModuleContext {
+    val frameSize: Int
+    val renderFrame: Long
+}
 
 
 class ModularSynthContextImpl(
     pointer: ModulePointer,
     moduleFactory: ModuleFactory,
     contextFactory: ContextFactory
-): ModularSynthContext, PatchModuleContextImpl(pointer, moduleFactory, contextFactory)
+) : ModularSynthContext, PatchModuleContextImpl(pointer, moduleFactory, contextFactory) {
+    override val frameSize: Int = PlatformModularSynth.getFrameSize()
+
+    override val renderFrame: Long
+        get() {
+            val frame = PlatformModularSynth.getRenderFrame(getPointer())
+            check(frame >= 0) { "Invalid native ModularSynth" }
+            return frame
+        }
+}

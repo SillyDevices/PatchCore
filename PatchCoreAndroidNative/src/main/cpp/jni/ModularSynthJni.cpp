@@ -23,8 +23,8 @@
 
 #include <jni.h>
 
-#include <PatchCore/module/factory/ModuleFactory.hpp>
-#include <PatchCore/synth/ModularSynth.hpp>
+#include <patchcore/module/factory/ModuleFactory.hpp>
+#include <patchcore/synth/ModularSynth.hpp>
 
 
 extern "C"
@@ -36,4 +36,18 @@ Java_com_sillydevices_patchcore_android_jni_ModularSynthJni_modularSynthNew(
     auto modulePtr = static_cast<Module *>(synth);
     auto synthPtr = reinterpret_cast<jlong>(modulePtr);
     return synthPtr;
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_sillydevices_patchcore_android_jni_ModularSynthJni_modularSynthGetFrameSize(JNIEnv *, jobject) {
+    return ModularSynth::getBlockSize();
+}
+
+extern "C"
+JNIEXPORT jlong JNICALL
+Java_com_sillydevices_patchcore_android_jni_ModularSynthJni_modularSynthGetRenderFrame(
+        JNIEnv *, jobject, jlong module_pointer) {
+    const auto *synth = dynamic_cast<const ModularSynth *>(reinterpret_cast<Module *>(module_pointer));
+    return synth ? synth->getRenderFrame() : -1;
 }

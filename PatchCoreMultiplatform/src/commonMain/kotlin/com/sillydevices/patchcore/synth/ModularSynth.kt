@@ -24,8 +24,6 @@ package com.sillydevices.patchcore.synth
 
 import com.sillydevices.patchcore.context.ModularSynthContext
 import com.sillydevices.patchcore.context.ModuleContext
-import com.sillydevices.patchcore.context.PatchCoreContext
-import com.sillydevices.patchcore.context.PatchModuleContext
 import com.sillydevices.patchcore.module.PatchModule
 
 open class ModularSynth(): PatchModule("synth") {
@@ -33,6 +31,24 @@ open class ModularSynth(): PatchModule("synth") {
     val leftOutput = registerInput("left")
     val rightOutput = registerInput("right")
 
+    private var released = false
+    private val synthContext: ModularSynthContext
+        get() {
+            check(!released) { "ModularSynth has been released" }
+            return moduleContext as? ModularSynthContext ?: error("ModularSynth has not been created")
+        }
+
+    /** Audio frames per DSP block, independent of the device's callback buffer size. */
+    val frameSize: Int
+        get() = synthContext.frameSize
+
+    /**
+     * Number of frames rendered by this synth, starting at zero and advancing by [frameSize] per block.
+     * This is not the device playback position. The next block may already be in progress,
+     * so schedule events ahead of this value. Stop reading before calling [release].
+     */
+    val renderFrame: Long
+        get() = synthContext.renderFrame
 
     override fun applyContext(context: ModuleContext) {
         context as? ModularSynthContext ?: throw IllegalArgumentException("Context must be of type ModularSynthContext not ${context::class.simpleName}")
@@ -40,8 +56,8 @@ open class ModularSynth(): PatchModule("synth") {
     }
 
     fun release() {
-        val context = moduleContext as? PatchModuleContext
-            ?: throw IllegalArgumentException("Context must be of type PatchModuleContext")
+        val context = synthContext
+        released = true
         context.release()
     }
 }

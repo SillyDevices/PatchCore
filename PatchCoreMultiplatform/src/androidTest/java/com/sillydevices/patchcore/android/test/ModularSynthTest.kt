@@ -32,6 +32,8 @@ import com.sillydevices.patchcore.modules.AttenuverterModule
 import com.sillydevices.patchcore.modules.ConstModule
 import com.sillydevices.patchcore.modules.VcaModule
 import com.sillydevices.patchcore.synth.ModularSynth
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +60,28 @@ class ModularSynthTest {
         )
         synth.release()
         patchCore.release()
+    }
+
+    @Test
+    fun renderFrameAdvancesOnNativeRenderNotOnRead() {
+        val synth = patchCore.createSynth(ModularSynth())
+        val tester = SynthTester()
+        try {
+            val frameSize = synth.frameSize
+            assertTrue(frameSize > 0)
+            assertEquals(0L, synth.renderFrame)
+            // Even a one-frame request renders one complete native block.
+            tester.testModularSynth(synth, 0f, 0f, 1, 1, 0f)
+            val afterFirstBlock = synth.renderFrame
+            assertEquals(frameSize.toLong(), afterFirstBlock)
+            assertEquals(afterFirstBlock, synth.renderFrame)
+            tester.testModularSynth(synth, 0f, 0f, 1, frameSize + 1, 0f)
+            assertEquals(3L * frameSize, synth.renderFrame)
+        } finally {
+            synth.release()
+            patchCore.release()
+        }
+        assertTrue(runCatching { synth.renderFrame }.exceptionOrNull() is IllegalStateException)
     }
 
     //PatchModuleContext.createModule(ModuleBuilder)

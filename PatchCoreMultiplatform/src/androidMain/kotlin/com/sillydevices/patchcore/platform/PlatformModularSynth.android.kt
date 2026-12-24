@@ -35,4 +35,9 @@ actual object PlatformModularSynth {
                 sampleRate)
         )
     }
+
+    actual fun getFrameSize(): Int = ModularSynthJni.modularSynthGetFrameSize()
+
+    actual fun getRenderFrame(pointer: ModulePointer): Long =
+        ModularSynthJni.modularSynthGetRenderFrame(pointer.nativePointer)
 }

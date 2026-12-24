@@ -34,3 +34,12 @@ uintptr_t modularSynthNew(uintptr_t module_factory_pointer, int sample_rate) {
     auto synthPtr = reinterpret_cast<uintptr_t>(modulePtr);
     return synthPtr;
 }
+
+int modularSynthGetFrameSize(void) {
+    return ModularSynth::getBlockSize();
+}
+
+int64_t modularSynthGetRenderFrame(uintptr_t module_pointer) {
+    const auto *synth = dynamic_cast<const ModularSynth *>(reinterpret_cast<Module *>(module_pointer));
+    return synth ? synth->getRenderFrame() : -1;
+}
