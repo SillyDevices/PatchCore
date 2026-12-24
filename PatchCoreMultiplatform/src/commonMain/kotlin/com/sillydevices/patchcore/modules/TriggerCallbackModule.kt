@@ -34,7 +34,14 @@ import com.sillydevices.patchcore.module.factory.ModuleType
  */
 data class TriggerTimestamp(val frame: Long, val timeNanos: Long)
 
-/** A trigger sink. No audio output connection or Kotlin callback is required. */
+/**
+ * A trigger sink. No audio output connection or Kotlin callback is required.
+ *
+ * Supported only directly in a `ModularSynth` or in a `FlatModule` that shares the synth's graph.
+ * Placement inside a nested `PatchModule` or a `PolyModule` is not supported. To monitor a trigger
+ * generated inside a patch, expose the signal as a patch output and connect it to [trigger]
+ * in the synth's graph.
+ */
 class TriggerCallbackModule(name: String = "triggerCallback") :
     FactoryModule(name, ModuleType.TriggerCallback) {
 
