@@ -95,6 +95,34 @@ class SoundEngine {
 }
 ```
 
+## Scheduling and observing triggers
+
+`ScheduledTriggerModule` (in `modules.input`) emits one-frame pulses on the synth's render timeline. `TriggerFeedbackModule` (in `modules`) observes rising edges from any patchable signal, even without a connection to the audio output.
+
+```kotlin
+class TriggerSynth : ModularSynth() {
+    val hits by module { ScheduledTriggerModule(auto, capacity = 1024) }
+    val monitor by module { TriggerFeedbackModule(auto) }
+
+    override val patch = createPatch {
+        hits.output connect monitor.trigger
+    }
+}
+
+val synth = patchCore.createSynth(TriggerSynth())
+// Submit ahead of rendering. All lanes of a sequence should share one start frame.
+val start = synth.renderFrame + synth.sampleRate / 10
+val accepted = synth.hits.scheduleTrigger(frame = start, velocity = 0.8f)
+// Poll while the synth is alive; null until the first edge is processed.
+val latest = synth.monitor.lastTrigger
+```
+
+- `renderFrame` counts completed frames, advancing by `frameSize` per DSP block. Neither value describes device playback latency.
+- Schedule in ascending order with at least one low frame between pulses. `false` means invalid velocity (must be finite and in `0..1`), full queue, known past frame or invalid order/spacing. Acceptance is not a playback acknowledgment. A lane that misses a deadline, e.g. while disconnected, skips expired events.
+- `hits.velocity` changes on the pulse frame and holds until the next pulse. `hits.trigger()` requests a manual pulse in the first available gap. Only one manual request can be pending. `hits.clearScheduledTriggers()` cancels both kinds of pending requests, not a block already prepared.
+- `lastTrigger` is a non-consuming snapshot, not an event log. `frame` is the exact frame at the input. `timeNanos` is `CLOCK_MONOTONIC` when DSP detected the edge, **not** when it reached the speakers. Multiple frames can be processed in quick succession in a single callback.
+- Place these modules outside `PolyModule`. Stop scheduling and polling before releasing the synth.
+
 ---
 # Setup
 ## Using as dependency

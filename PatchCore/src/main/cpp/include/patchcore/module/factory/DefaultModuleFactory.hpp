@@ -42,6 +42,8 @@
 #include "patchcore/modules/DividerModule.hpp"
 #include "patchcore/modules/HalfRectifierModule.hpp"
 #include "patchcore/modules/IndicatorModule.hpp"
+#include "patchcore/modules/TriggerFeedbackModule.hpp"
+#include "patchcore/modules/input/ScheduledTriggerModule.hpp"
 #include "patchcore/modules/InverseModule.hpp"
 #include "patchcore/modules/LinearMixModule.hpp"
 #include "patchcore/modules/LinearMixWithLimitModule.hpp"
@@ -59,6 +61,8 @@
 #define ADSR_ENVELOPE_MODULE_TYPE_NAME          "ADSR"
 #define FADE_ENVELOPE_MODULE_TYPE_NAME          "FADER"
 
+#define SCHEDULED_TRIGGER_MODULE_TYPE_NAME      "SCHEDULED_TRIGGER"
+#define TRIGGER_FEEDBACK_MODULE_TYPE_NAME       "TRIGGER_FEEDBACK"
 #define KEYBOARD_MODULE_TYPE_NAME               "KEYBOARD"
 #define MULTI_KEYBOARD_MODULE_TYPE_NAME         "MULTI_KEYBOARD"
 
