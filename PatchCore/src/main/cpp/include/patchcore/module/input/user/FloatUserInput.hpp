@@ -73,6 +73,7 @@ protected:
     //TODO add to constructor
     int sampleRate = 44100;
 
+    // TODO: Pass value and parameter lock changes to the audio thread without racing prepareBlock().
     float lastSetValue = .0f;
     float lastSetParameterLockValue = .0f;
     bool isLocked = false;
