@@ -40,6 +40,12 @@ class ModularSynthContextImpl(
 ) : ModularSynthContext, PatchModuleContextImpl(pointer, moduleFactory, contextFactory) {
     override val frameSize: Int = PlatformModularSynth.getFrameSize()
 
+    override fun release() {
+        val lifetime = getPointer().lifetime
+        super.release()
+        lifetime.release()
+    }
+
     override val renderFrame: Long
         get() {
             val frame = PlatformModularSynth.getRenderFrame(getPointer())

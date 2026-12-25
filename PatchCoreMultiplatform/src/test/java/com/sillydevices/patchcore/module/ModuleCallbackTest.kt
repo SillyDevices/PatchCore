@@ -29,6 +29,7 @@ import com.sillydevices.patchcore.context.ModuleContext
 import com.sillydevices.patchcore.context.factory.ContextFactory
 import com.sillydevices.patchcore.context.factory.createContextFactory
 import com.sillydevices.patchcore.internal.pointers.ModuleCallbackPointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 import com.sillydevices.patchcore.module.factory.ModuleType
 import com.sillydevices.patchcore.module.io.NamedIO
 import com.sillydevices.patchcore.module.io.callback.ModuleCallback
@@ -67,9 +68,10 @@ class ModuleCallbackTest {
     // Exercise the normal module binding and delivery path without loading JNI.
     private fun bind(monitor: Monitor): TestPort {
         val port = TestPort()
+        val lifetime = SynthLifetime()
         val factory = object : ContextFactory by createContextFactory() {
             override fun createModuleCallbackContext(pointer: ModuleCallbackPointer): ModuleCallbackContext {
-                assertEquals(ModuleCallbackPointer(42uL), pointer)
+                assertEquals(ModuleCallbackPointer(42uL, lifetime), pointer)
                 return port
             }
         }
@@ -79,7 +81,7 @@ class ModuleCallbackTest {
                 val io: NamedIO = callback
                 assertEquals(monitor.name, io.moduleName)
                 assertEquals("hit", io.name)
-                return ModuleCallbackPointer(42uL)
+                return ModuleCallbackPointer(42uL, lifetime)
             }
         })
         return port

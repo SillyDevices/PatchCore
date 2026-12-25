@@ -25,14 +25,14 @@ package com.sillydevices.patchcore.platform
 import com.sillydevices.patchcore.android.jni.ModularSynthJni
 import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 
 actual object PlatformModularSynth {
 
     actual fun new(moduleFactoryPointer: ModuleFactoryPointer, sampleRate: Int): ModulePointer {
         return ModulePointer(
-            ModularSynthJni.modularSynthNew(
-                moduleFactoryPointer.nativePointer,
-                sampleRate)
+            ModularSynthJni.modularSynthNew(moduleFactoryPointer.nativePointer, sampleRate),
+            SynthLifetime()
         )
     }
 

@@ -63,7 +63,11 @@ open class ModularSynth(): PatchModule("synth") {
         }
     }
 
-    /** Stop rendering first. Call on the control thread, not from a delivery handler. */
+    /**
+     * Stop rendering and external access to the graph first. Call on the control thread, not
+     * from a delivery handler. After release, native access through any module or port of this
+     * synth throws [IllegalStateException].
+     */
     fun release() {
         val context = synthContext
         checkCanClose()

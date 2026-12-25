@@ -27,18 +27,21 @@ import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 import com.sillydevices.patchcore.internal.pointers.UserInputPointer
 import com.sillydevices.patchcore.module.factory.ModuleParameter
 
 actual object PlatformPatchModule {
 
-    actual fun new(moduleFactoryPointer: ModuleFactoryPointer, name: String, sampleRate: Int): ModulePointer {
+    internal actual fun new(
+        moduleFactoryPointer: ModuleFactoryPointer,
+        name: String,
+        sampleRate: Int,
+        lifetime: SynthLifetime
+    ): ModulePointer {
         return ModulePointer(
-            PatchModuleJni.patchModuleNew(
-                moduleFactoryPointer.nativePointer,
-                name,
-                sampleRate
-            )
+            PatchModuleJni.patchModuleNew(moduleFactoryPointer.nativePointer, name, sampleRate),
+            lifetime
         )
     }
 
@@ -53,20 +56,22 @@ actual object PlatformPatchModule {
                 moduleType,
                 moduleName,
                 parameters
-            )
+            ),
+            patchModulePointer.lifetime
         )
     }
 
     actual fun addModule(patchModulePointer: ModulePointer, modulePointer: ModulePointer): ModulePointer {
-        return ModulePointer(PatchModuleJni.patchModuleAddModule(
-            patchModulePointer.nativePointer,
-            modulePointer.nativePointer
-        ))
+        return ModulePointer(
+            PatchModuleJni.patchModuleAddModule(patchModulePointer.nativePointer, modulePointer.nativePointer),
+            patchModulePointer.lifetime
+        )
     }
+
     actual fun getModule(patchModulePointer: ModulePointer, moduleName: String): ModulePointer {
-        return ModulePointer(PatchModuleJni.patchModuleGetModule(
-            patchModulePointer.nativePointer,
-            moduleName)
+        return ModulePointer(
+            PatchModuleJni.patchModuleGetModule(patchModulePointer.nativePointer, moduleName),
+            patchModulePointer.lifetime
         )
     }
 

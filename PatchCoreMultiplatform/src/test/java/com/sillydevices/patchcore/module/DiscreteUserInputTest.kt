@@ -28,6 +28,7 @@ import com.sillydevices.patchcore.context.factory.ContextFactory
 import com.sillydevices.patchcore.context.factory.createContextFactory
 import com.sillydevices.patchcore.internal.NativeContext
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 import com.sillydevices.patchcore.internal.pointers.UserInputPointer
 import com.sillydevices.patchcore.module.factory.ModuleType
 import com.sillydevices.patchcore.module.io.user.DiscreteUserInput
@@ -72,7 +73,7 @@ class DiscreteUserInputTest {
                     }
                 }
         }
-        input.applyParentContext(UserInputPointer(1uL), object : NativeContext<ModulePointer> {
+        input.applyParentContext(UserInputPointer(1uL, SynthLifetime()), object : NativeContext<ModulePointer> {
             override fun getContextFactory() = factory
         })
         return writes

@@ -25,10 +25,17 @@ package com.sillydevices.patchcore.platform.module
 import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 
 expect object PlatformPolyModule {
 
-    fun new(moduleFactoryPointer: ModuleFactoryPointer, name: String, sampleRate: Int, polyphonyCount: Int): ModulePointer
+    internal fun new(
+        moduleFactoryPointer: ModuleFactoryPointer,
+        name: String,
+        sampleRate: Int,
+        polyphonyCount: Int,
+        lifetime: SynthLifetime
+    ): ModulePointer
 
     fun setActiveVoicesCount(polyModulePointer: ModulePointer, count: Int)
     fun getActiveVoicesCount(polyModulePointer: ModulePointer): Int
