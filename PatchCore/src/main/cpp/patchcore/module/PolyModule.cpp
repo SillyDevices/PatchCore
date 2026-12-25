@@ -44,7 +44,6 @@ PolyModule::PolyModule(ModuleFactory *factory, std::string name, int sampleRate,
         voices.push_back(_voices.back().get());
     }
 
-    activeVoiceCount = voiceCount;
     setActiveVoiceCount(voiceCount);
 }
 
@@ -85,12 +84,12 @@ void PolyModule::processSample(int sampleIndex) {
     for (const auto &proxyInput : proxyInputs) {
         proxyInput->distributeBlockToVoices();
     }
-    //todo optimize: only active voices
-    for (int i = 0; i < activeVoiceCount; ++i) {
+    const auto count = getActiveVoiceCount();
+    for (size_t i = 0; i < count; ++i) {
         voices[i]->processSample(sampleIndex);
     }
     for (const auto &proxyOutput : proxyOutputs) {
-        proxyOutput->sumVoiceBlocks();
+        proxyOutput->sumVoiceBlocks(count);
     }
     for (const auto &exposedOutput : exposedOutputs) {
         exposedOutput->copyBlockFromInnerOutput();
@@ -104,12 +103,12 @@ void PolyModule::processBlock() {
     for (const auto &proxyInput : proxyInputs) {
         proxyInput->distributeBlockToVoices();
     }
-    //todo optimize: only active voices
-    for (int i = 0; i < activeVoiceCount; ++i) {
+    const auto count = getActiveVoiceCount();
+    for (size_t i = 0; i < count; ++i) {
         voices[i]->processBlock();
     }
     for (const auto &proxyOutput : proxyOutputs) {
-        proxyOutput->sumVoiceBlocks();
+        proxyOutput->sumVoiceBlocks(count);
     }
     for (const auto &exposedOutput : exposedOutputs) {
         exposedOutput->copyBlockFromInnerOutput();
@@ -267,12 +266,12 @@ PatchModule *PolyModule::getVoice(size_t index) {
 
 
 size_t PolyModule::getActiveVoiceCount() const{
-    return activeVoiceCount;
+    return activeVoiceCount.load(std::memory_order_relaxed);
 }
 
 void PolyModule::setActiveVoiceCount(size_t count) {
     if (count > voiceCount) {
         throw std::out_of_range("Active voice count cannot be greater than total voice count");
     }
-    activeVoiceCount = count;
+    activeVoiceCount.store(count, std::memory_order_relaxed);
 }

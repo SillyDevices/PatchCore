@@ -38,8 +38,14 @@ public:
         value = getVoice(_voiceIndex)->value;
     }
 
-    void sumVoiceBlocks() override {
-        selectVoiceBlock();
+    using PolyProxyOutput::sumVoiceBlocks;
+
+    void sumVoiceBlocks(size_t activeVoiceCount) override {
+        if (static_cast<size_t>(_voiceIndex) < activeVoiceCount) {
+            selectVoiceBlock();
+        } else {
+            value.fill(0.0f);
+        }
     }
 public:
     void setVoiceIndex(int voiceIndex) {

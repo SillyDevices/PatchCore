@@ -25,6 +25,7 @@
 
 #include "patchcore/module/Module.hpp"
 #include "patchcore/module/output/ModuleOutput.hpp"
+#include <algorithm>
 
 class PolyProxyOutput : public virtual ModuleOutput {
 public:
@@ -48,9 +49,14 @@ public:
     void setVoiceOutput(int voiceIndex, ModuleOutput* output) {
         voiceOutputs[voiceIndex] = output;
     }
-    virtual void sumVoiceBlocks() {
+    void sumVoiceBlocks() { sumVoiceBlocks(voiceOutputs.size()); }
+
+    virtual void sumVoiceBlocks(size_t activeVoiceCount) {
         value.fill(0.0f);
-        for (auto &voiceOutput : voiceOutputs) {
+        // Inactive voices still contain the last block they rendered.
+        const auto count = std::min(activeVoiceCount, voiceOutputs.size());
+        for (size_t i = 0; i < count; ++i) {
+            const auto* voiceOutput = voiceOutputs[i];
             for (int sampleIndex = 0; sampleIndex < PATCHCORE_BLOCK_SIZE; ++sampleIndex) {
                 value[sampleIndex] += voiceOutput->value[sampleIndex];
             }

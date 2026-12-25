@@ -26,6 +26,7 @@
 #include "patchcore/module/Module.hpp"
 #include "patchcore/module/PatchModule.hpp"
 #include "patchcore/module/PolyProxyModule.hpp"
+#include <atomic>
 #include <string>
 
 
@@ -77,7 +78,8 @@ protected:
     std::vector<std::unique_ptr<PatchModule>> _voices;
     std::vector<PatchModule*> voices;
     size_t voiceCount;
-    size_t activeVoiceCount;
+    static_assert(std::atomic<size_t>::is_always_lock_free);
+    std::atomic<size_t> activeVoiceCount;
 
    std::vector<std::unique_ptr<PolyProxyModule>> polyProxies;
    std::vector<PolyProxyOutput *> proxyOutputs;
