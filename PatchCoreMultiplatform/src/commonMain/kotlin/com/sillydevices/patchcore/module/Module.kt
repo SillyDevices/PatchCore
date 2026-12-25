@@ -34,23 +34,35 @@ import com.sillydevices.patchcore.module.io.user.UserInput
 
 abstract class Module(val name: String) {
 
-    protected val registeredInputs = mutableListOf<ModuleInput>()
-    protected val registeredOutputs = mutableListOf<ModuleOutput>()
-    protected val registeredUserInputs = mutableListOf<UserInput>()
-
+    private val inputs = mutableListOf<ModuleInput>()
+    private val outputs = mutableListOf<ModuleOutput>()
+    private val userInputs = mutableListOf<UserInput>()
     private val callbacks = mutableListOf<ModuleCallback<*>>()
+
+    protected val registeredInputs: List<ModuleInput> get() = inputs
+    protected val registeredOutputs: List<ModuleOutput> get() = outputs
+    protected val registeredUserInputs: List<UserInput> get() = userInputs
 
     // Registration is permanent, even if graph creation fails or the synth is released.
     private var registered = false
+    private val registrationOpen: Boolean get() = !registered && moduleContext === EmptyModuleContext
 
     internal fun registerOnce() {
-        check(!registered && moduleContext === EmptyModuleContext) {
+        check(registrationOpen) {
             "Module '$name' is already registered. Create a new instance for each declaration."
         }
         registered = true
     }
 
+    /** Declare ports during construction. Configuration may only use existing ports. */
+    protected fun checkCanRegisterIO(portName: String) {
+        check(registrationOpen) {
+            "Cannot register port '$name.$portName' after module registration"
+        }
+    }
+
     protected fun <T> registerCallback(name: String, decode: (CallbackEventReader) -> T): ModuleCallback<T> {
+        checkCanRegisterIO(name)
         require(callbacks.none { it.name == name }) { "Duplicate callback $name" }
         return ModuleCallback(this.name, name, decode).also { callbacks.add(it) }
     }
@@ -60,29 +72,18 @@ abstract class Module(val name: String) {
     }
 
     protected fun registerInput(name: String): ModuleInput {
-        val input = ModuleInput(this.name, name)
-        registerInput(input)
-        return input
-    }
-
-    private fun <T:ModuleInput> registerInput(input: T): T {
-        registeredInputs.add(input)
-        return input
+        checkCanRegisterIO(name)
+        return ModuleInput(this.name, name).also { inputs.add(it) }
     }
 
     protected fun registerOutput(name: String): ModuleOutput {
-        val output = ModuleOutput(this.name, name)
-        registerOutput(output)
-        return output
+        checkCanRegisterIO(name)
+        return ModuleOutput(this.name, name).also { outputs.add(it) }
     }
 
-    private fun <T:ModuleOutput> registerOutput(output: T): T {
-        registeredOutputs.add(output)
-        return output
-    }
-
-    protected fun <T: UserInput> registerUserInput(userInput: T): T {
-        registeredUserInputs.add(userInput)
+    protected fun <T : UserInput> registerUserInput(userInput: T): T {
+        checkCanRegisterIO(userInput.name)
+        userInputs.add(userInput)
         return userInput
     }
 

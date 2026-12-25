@@ -25,9 +25,11 @@ package com.sillydevices.patchcore.android.test.modules
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sillydevices.patchcore.android.utils.BaseTest
 import com.sillydevices.patchcore.android.utils.SynthTester
+import com.sillydevices.patchcore.module.FactoryModule
 import com.sillydevices.patchcore.module.FlatModule
 import com.sillydevices.patchcore.module.PatchModule
 import com.sillydevices.patchcore.module.PolyModule
+import com.sillydevices.patchcore.module.factory.ModuleType
 import com.sillydevices.patchcore.modules.TriggerCallbackModule
 import com.sillydevices.patchcore.modules.TriggerTimestamp
 import com.sillydevices.patchcore.modules.input.ScheduledTriggerModule
@@ -83,6 +85,33 @@ class TriggerModulesTest : BaseTest() {
             assertTrue(first.second.timeNanos in 1L..second.second.timeNanos)
             assertEquals(second.second, synth.feedback.lastTrigger)
             assertEquals(0L, synth.feedback.onTrigger.droppedEventCount)
+        } finally {
+            synth.release()
+        }
+    }
+
+    @Test
+    fun lazyCallbackRegistrationFailsInConfigAndAfterCreation() {
+        class LateMonitor(name: String) : FactoryModule(name, ModuleType.TriggerCallback) {
+            val onTrigger by lazy {
+                registerCallback("onTrigger") { TriggerTimestamp(it.readLong(), it.readLong()) }
+            }
+        }
+        class Graph(subscribeInConfig: Boolean) : ModularSynth() {
+            val monitor by module {
+                LateMonitor(auto) config {
+                    if (subscribeInConfig) onTrigger {}
+                }
+            }
+        }
+
+        val configFailure = runCatching { patchCore.createSynth(Graph(true)) }.exceptionOrNull()
+        assertTrue(configFailure is IllegalStateException && configFailure.message.orEmpty().contains("monitor.onTrigger"))
+
+        val synth = patchCore.createSynth(Graph(false))
+        try {
+            val failure = runCatching { synth.monitor.onTrigger {} }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException && failure.message.orEmpty().contains("monitor.onTrigger"))
         } finally {
             synth.release()
         }

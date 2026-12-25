@@ -102,6 +102,12 @@ Use a regular Kotlin property for an alias (e.g. `val onHit = monitor.onTrigger`
 a patch port. Registering the same instance twice throws `IllegalStateException` while building
 the DSL, even before `createSynth()`. Pass each synth instance to `createSynth()` only once.
 
+Declare inputs, outputs, user inputs, callbacks and exposed ports (including `exposeDemux`) during
+construction. A module's ports are fixed when the parent registers it, or at `createSynth()` for
+the root. Late registration, for example through `by lazy` first accessed in `config {}`, throws
+`IllegalStateException`. You can still set parameters, subscribe to existing callbacks and change
+connections between existing ports.
+
 Stop rendering and external access to the graph before calling `synth.release()` on the control thread.
 It waits for callback handlers, then deletes the native graph. Do not call it from a handler.
 After release, accessing native state through the synth, its modules, ports or saved Kotlin pointer

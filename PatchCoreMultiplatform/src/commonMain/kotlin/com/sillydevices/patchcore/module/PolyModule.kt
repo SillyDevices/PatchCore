@@ -45,7 +45,8 @@ open class PolyModule(name: String, val polyphonyCount: Int = 2): PatchModule(na
         applyContext(newContext)
     }
 
-    val demuxOutputs = mutableListOf<ModuleDemuxOutput>()
+    private val _demuxOutputs = mutableListOf<ModuleDemuxOutput>()
+    val demuxOutputs: List<ModuleDemuxOutput> get() = _demuxOutputs
 
     override fun applyContextForIO(context: PatchModuleContext) {
         super.applyContextForIO(context)
@@ -73,8 +74,10 @@ open class PolyModule(name: String, val polyphonyCount: Int = 2): PatchModule(na
     }
 
     @Deprecated("Use delegate exposeDemux instead", ReplaceWith("exposeDemuxOutput(output, name, defaultVoice)"))
-    fun exposeDemuxOutput(output: ModuleOutput, name: String = output.name, defaultVoice: Int): ModuleDemuxOutput =
-        ModuleDemuxOutput(output.createExposed(moduleName = this.name, withName = name), defaultVoice = defaultVoice).also { demuxOutputs.add(it) }
+    fun exposeDemuxOutput(output: ModuleOutput, name: String = output.name, defaultVoice: Int): ModuleDemuxOutput {
+        checkCanRegisterIO(name)
+        return ModuleDemuxOutput(output.createExposed(this.name, name), defaultVoice).also { _demuxOutputs.add(it) }
+    }
 
     /**
      * Delegate provider for exposing demux outputs. Usage:
@@ -86,6 +89,7 @@ open class PolyModule(name: String, val polyphonyCount: Int = 2): PatchModule(na
      * DemuxOutput like regular ProxyOutput, but it exposes only one voice
      */
     protected fun exposeDemux(output: ModuleOutput, withName: String? = null, defaultVoice: Int = 0): ModuleDemuxOutputDelegateProvider {
+        checkCanRegisterIO(withName ?: output.name)
         return ModuleDemuxOutputDelegateProvider(output, withName, defaultVoice)
     }
 
