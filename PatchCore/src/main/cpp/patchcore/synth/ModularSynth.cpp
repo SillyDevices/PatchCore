@@ -29,6 +29,8 @@
 #include "timeUtils.h"
 #include <algorithm>
 
+static_assert(std::atomic<int64_t>::is_always_lock_free, "The render clock must be lock-free");
+
 ModularSynth::ModularSynth(ModuleFactory *factory, int sampleRate) :
         AbstractSynth(),
         PatchModule(factory, "root", sampleRate) {
@@ -38,12 +40,15 @@ ModularSynth::ModularSynth(ModuleFactory *factory, int sampleRate) :
     //TODO maybe add inputs to PatchModule
 }
 
+int ModularSynth::getBlockSize() noexcept {
+    return PATCHCORE_BLOCK_SIZE;
+}
 
 void ModularSynth::computeBlock(StereoBlock& out) {
     BlockContext context;
     context.blockSize = PATCHCORE_BLOCK_SIZE;
     context.sampleRate = sampleRate;
-    context.blockStartSample = currentBlockStartSample;
+    context.blockStartSample = getRenderFrame();
     context.blockStartTimeUs = getTimeUs();
 
     PatchModule::onStartBlock(context);
@@ -57,7 +62,8 @@ void ModularSynth::computeBlock(StereoBlock& out) {
         out.right[index] = rightValue + monoValue;
     }
 
-    currentBlockStartSample += PATCHCORE_BLOCK_SIZE;
+    // Only the render thread advances the clock. Readers need the count, not the audio buffer.
+    currentBlockStartSample.store(context.blockStartSample + context.blockSize, std::memory_order_relaxed);
 }
 
 void ModularSynth::staticRoutes() {

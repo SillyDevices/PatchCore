@@ -26,13 +26,19 @@ import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 import com.sillydevices.patchcore.internal.pointers.UserInputPointer
 import com.sillydevices.patchcore.module.factory.ModuleParameter
 
 
 expect object PlatformPatchModule {
 
-    fun new(moduleFactoryPointer: ModuleFactoryPointer, name: String, sampleRate: Int): ModulePointer
+    internal fun new(
+        moduleFactoryPointer: ModuleFactoryPointer,
+        name: String,
+        sampleRate: Int,
+        lifetime: SynthLifetime
+    ): ModulePointer
     fun delete(patchModulePointer: ModulePointer)
 
 

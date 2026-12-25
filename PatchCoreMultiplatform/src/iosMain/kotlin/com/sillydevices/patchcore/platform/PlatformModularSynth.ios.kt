@@ -24,6 +24,9 @@ package com.sillydevices.patchcore.platform
 
 import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
+import com.sillydevices.patchcore.ios.wrappers.modularSynthGetFrameSize
+import com.sillydevices.patchcore.ios.wrappers.modularSynthGetRenderFrame
 import com.sillydevices.patchcore.ios.wrappers.modularSynthNew
 import kotlinx.cinterop.ExperimentalForeignApi
 
@@ -32,9 +35,13 @@ actual object PlatformModularSynth {
 
     actual fun new(moduleFactoryPointer: ModuleFactoryPointer, sampleRate: Int): ModulePointer {
         return ModulePointer(
-            modularSynthNew(
-                moduleFactoryPointer.nativePointer,
-                sampleRate)
+            modularSynthNew(moduleFactoryPointer.nativePointer, sampleRate),
+            SynthLifetime()
         )
     }
+
+    actual fun getFrameSize(): Int = modularSynthGetFrameSize()
+
+    actual fun getRenderFrame(pointer: ModulePointer): Long =
+        modularSynthGetRenderFrame(pointer.nativePointer)
 }

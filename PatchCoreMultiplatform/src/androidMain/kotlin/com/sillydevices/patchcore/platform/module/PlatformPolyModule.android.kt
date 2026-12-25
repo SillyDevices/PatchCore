@@ -26,17 +26,20 @@ import com.sillydevices.patchcore.android.jni.module.PolyModuleJni
 import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 
 actual object PlatformPolyModule {
 
-    actual fun new(moduleFactoryPointer: ModuleFactoryPointer, name: String, sampleRate: Int, polyphonyCount: Int): ModulePointer {
+    internal actual fun new(
+        moduleFactoryPointer: ModuleFactoryPointer,
+        name: String,
+        sampleRate: Int,
+        polyphonyCount: Int,
+        lifetime: SynthLifetime
+    ): ModulePointer {
         return ModulePointer(
-            PolyModuleJni.polyModuleNew(
-                moduleFactoryPointer.nativePointer,
-                name,
-                sampleRate,
-                polyphonyCount
-            )
+            PolyModuleJni.polyModuleNew(moduleFactoryPointer.nativePointer, name, sampleRate, polyphonyCount),
+            lifetime
         )
     }
 

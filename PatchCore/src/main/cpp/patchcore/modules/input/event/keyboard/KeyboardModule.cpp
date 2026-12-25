@@ -60,7 +60,7 @@ void KeyboardModule::onStartBlock(const BlockContext& context) {
 void KeyboardModule::processSample(int sampleIndex) {
     bool multiTrigger = multiTriggerInput.getValue();
     std::lock_guard<std::mutex> lock(changesMutex);
-    for (auto notePtr = noteChanges.begin(); notePtr < noteChanges.end(); notePtr++){
+    for (auto notePtr = noteChanges.begin(); notePtr != noteChanges.end();){
         if ((*notePtr)->sample <= syncOffset){
             if ((*notePtr)->isOn){
                 auto key = Key {
@@ -75,8 +75,8 @@ void KeyboardModule::processSample(int sampleIndex) {
                     }
                 }
             }
-            noteChanges.erase(notePtr);
-        }
+            notePtr = noteChanges.erase(notePtr);
+        } else ++notePtr;
     }
     syncOffset += 1;
     if (pressedKeys.empty()){

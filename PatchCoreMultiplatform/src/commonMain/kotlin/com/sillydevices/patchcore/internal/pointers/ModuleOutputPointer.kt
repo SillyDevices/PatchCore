@@ -22,6 +22,7 @@
 
 package com.sillydevices.patchcore.internal.pointers
 
-data class ModuleOutputPointer(
-    override val nativePointer: ULong
-): NativePointer
+class ModuleOutputPointer internal constructor(
+    address: ULong,
+    lifetime: SynthLifetime
+) : SynthPointer(address, lifetime)

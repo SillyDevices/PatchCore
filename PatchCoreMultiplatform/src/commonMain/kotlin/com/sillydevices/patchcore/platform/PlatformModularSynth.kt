@@ -28,4 +28,6 @@ import com.sillydevices.patchcore.internal.pointers.ModulePointer
 expect object PlatformModularSynth {
 
     fun new(moduleFactoryPointer: ModuleFactoryPointer, sampleRate: Int): ModulePointer
+    fun getFrameSize(): Int
+    fun getRenderFrame(pointer: ModulePointer): Long
 }

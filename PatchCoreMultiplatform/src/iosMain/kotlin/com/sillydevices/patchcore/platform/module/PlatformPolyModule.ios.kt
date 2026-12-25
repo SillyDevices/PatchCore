@@ -25,6 +25,7 @@ package com.sillydevices.patchcore.platform.module
 import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 import com.sillydevices.patchcore.ios.wrappers.polyModuleGetActiveVoicesCount
 import com.sillydevices.patchcore.ios.wrappers.polyModuleNew
 import com.sillydevices.patchcore.ios.wrappers.polyModuleSetActiveVoicesCount
@@ -35,14 +36,17 @@ import kotlinx.cinterop.cstr
 @OptIn(ExperimentalForeignApi::class)
 actual object PlatformPolyModule {
 
-    actual fun new(moduleFactoryPointer: ModuleFactoryPointer, name: String, sampleRate: Int, polyphonyCount: Int): ModulePointer {
+    internal actual fun new(
+        moduleFactoryPointer: ModuleFactoryPointer,
+        name: String,
+        sampleRate: Int,
+        polyphonyCount: Int,
+        lifetime: SynthLifetime
+    ): ModulePointer {
         return ModulePointer(
-            polyModuleNew(
-                moduleFactoryPointer.nativePointer,
-                name.cstr,
-                sampleRate,
-                polyphonyCount
-        ))
+            polyModuleNew(moduleFactoryPointer.nativePointer, name.cstr, sampleRate, polyphonyCount),
+            lifetime
+        )
     }
 
     actual fun setActiveVoicesCount(polyModulePointer: ModulePointer, count: Int) {

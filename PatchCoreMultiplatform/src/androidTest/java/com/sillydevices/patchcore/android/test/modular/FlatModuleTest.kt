@@ -29,6 +29,7 @@ import com.sillydevices.patchcore.module.Patch
 import com.sillydevices.patchcore.module.PatchModule
 import com.sillydevices.patchcore.module.PolyModule
 import com.sillydevices.patchcore.modules.ConstModule
+import com.sillydevices.patchcore.modules.MixLinearModule
 import com.sillydevices.patchcore.modules.PassModule
 import com.sillydevices.patchcore.modules.VcaModule
 import com.sillydevices.patchcore.synth.ModularSynth
@@ -36,6 +37,44 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class FlatModuleTest: BaseTest() {
+
+    @Test
+    fun exposedMixInNestedPatchControlsEveryPolyphonicVoice() {
+        class Mixer(name: String) : PatchModule(name) {
+            private val source by module { ConstModule(auto, 0.125f) }
+            private val mixer by module { MixLinearModule(auto) }
+            val mix by expose(mixer.userCv)
+            val output by expose(mixer.output)
+            override val patch = createPatch { source.output internalTo mixer.b }
+        }
+
+        class Voice(name: String) : FlatModule(name) {
+            val mixer by module { Mixer(auto) }
+        }
+
+        class Engine(name: String) : PolyModule(name, 8) {
+            val voice by module { Voice(auto) }
+            val output by expose(voice.mixer.output)
+        }
+
+        class TestSynth : ModularSynth() {
+            val engine by module { Engine(auto) }
+            override val patch = createPatch { engine.output internalTo monoOutput }
+        }
+
+        val synth = patchCore.createSynth(TestSynth())
+        try {
+            // Eight voices, each with A = 0 and B = 1/8, sum to (1 + mix) / 2.
+            val mix = synth.engine.voice.mixer.mix
+            val tester = SynthTester()
+            mix.setValue(0.5f)
+            tester.testModularSynth(synth, 0.75f, 0.75f, 64, 8192, 0.0001f)
+            mix.setValue(-0.5f)
+            tester.testModularSynth(synth, 0.25f, 0.25f, 64, 8192, 0.0001f)
+        } finally {
+            synth.release()
+        }
+    }
 
     @Test
     fun testFlatModule() {

@@ -34,6 +34,22 @@ TEST(SynthTest, synthCreation) {
     delete synth;
 }
 
+TEST(SynthTest, renderFrameCountsCompletedBlocksPerSynth) {
+    ModularSynth synth(&factory, 44100);
+    ModularSynth other(&factory, 44100);
+    StereoBlock block;
+    EXPECT_EQ(ModularSynth::getBlockSize(), PATCHCORE_BLOCK_SIZE);
+    EXPECT_EQ(synth.getRenderFrame(), 0);
+
+    synth.computeBlock(block);
+    EXPECT_EQ(synth.getRenderFrame(), PATCHCORE_BLOCK_SIZE);
+    synth.resetPatch();
+    EXPECT_EQ(synth.getRenderFrame(), PATCHCORE_BLOCK_SIZE);
+    synth.computeBlock(block);
+    EXPECT_EQ(synth.getRenderFrame(), 2 * PATCHCORE_BLOCK_SIZE);
+    EXPECT_EQ(other.getRenderFrame(), 0);
+}
+
 TEST(SynthTest, synthTest) {
     auto synth = new ModularSynth(&factory, 44100);
     int countSamples = 10;

@@ -81,8 +81,10 @@
 }
 
 - (void)engineConfigurationChange:(NSNotification *)notification {
-    [self internalStop];
-    [self internalStart];
+    @synchronized(self) {
+        [self internalStop];
+        if (_started) _started = [self internalStart];
+    }
 }
 
 - (void)dealloc {
@@ -95,6 +97,9 @@
     _modularSynth = dynamic_cast<ModularSynth*>(synth);
     if (_modularSynth == nullptr) throw std::runtime_error("modularSynthPointer is not ModularSynth");
     _pendingBlockIndex = PATCHCORE_BLOCK_SIZE;
+    // Keep project/synth frames at the engine rate; AVAudioEngine converts to device rate.
+    _inputFormat = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:_modularSynth->getSampleRate()
+                                                               channels:2];
 }
 
 - (bool)internalStart {
@@ -132,10 +137,12 @@
 }
 
 - (void)internalStop {
+    [_audioEngine stop]; // Quiesce source rendering before transferring recorder ownership.
     _pendingBlockIndex = PATCHCORE_BLOCK_SIZE;
     if (_srcNode) {
         [_audioEngine disconnectNodeInput:_mainMixer];
         [_audioEngine detachNode:_srcNode];
+        _srcNode = nil;
     }
 }
 
@@ -173,12 +180,17 @@
 }
 
 - (bool)startAudio {
-    _started = [self internalStart];
-    return _started;
+    @synchronized(self) {
+        if (!_started) _started = [self internalStart];
+        return _started;
+    }
 }
 
 - (void)stopAudio {
-    [self internalStop];
+    @synchronized(self) {
+        _started = false;
+        [self internalStop];
+    }
 }
 
 @end

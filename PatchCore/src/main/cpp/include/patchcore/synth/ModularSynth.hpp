@@ -32,7 +32,7 @@
 
 #include "patchcore/modules/input/event/keyboard/EventKeyboard.hpp"
 
-#include <thread>
+#include <atomic>
 #include <cstdint>
 
 #define MODULE_OUTPUT_INPUT "mono"
@@ -53,6 +53,12 @@ protected:
 
 public:
     void computeBlock(StereoBlock& out) override;
+    [[nodiscard]] static int getBlockSize() noexcept;
+
+    // Frames completed by computeBlock(), not the device playback position.
+    [[nodiscard]] int64_t getRenderFrame() const noexcept {
+        return currentBlockStartSample.load(std::memory_order_relaxed);
+    }
 
 public:
     ModuleInput* getMonoOutput() {
@@ -72,7 +78,7 @@ protected:
     ModuleInput leftInput = ModuleInput(MODULE_OUTPUT_LEFT_INPUT);
     ModuleInput rightInput = ModuleInput(MODULE_OUTPUT_RIGHT_INPUT);
 
-    int64_t currentBlockStartSample = 0;
+    std::atomic<int64_t> currentBlockStartSample{0};
 };
 
 //}

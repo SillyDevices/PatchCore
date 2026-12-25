@@ -26,6 +26,7 @@
 #include "patchcore/module/Module.hpp"
 #include "patchcore/module/PatchModule.hpp"
 #include "patchcore/module/PolyProxyModule.hpp"
+#include <atomic>
 #include <string>
 
 
@@ -56,6 +57,7 @@ public:
     //PatchModule specific
 public:
     virtual Module* createModule(const std::string& moduleTypeName, const std::string& moduleName, const std::map<std::string, ModuleParameter>& parameters) override;
+    // Add a PatchModule while empty, then populate it through the returned proxy.
     virtual Module* addModule(std::unique_ptr<Module> module) override;
     virtual void clearModules() override;
     virtual Module* getModule(const std::string& moduleName) const override;
@@ -76,7 +78,8 @@ protected:
     std::vector<std::unique_ptr<PatchModule>> _voices;
     std::vector<PatchModule*> voices;
     size_t voiceCount;
-    size_t activeVoiceCount;
+    static_assert(std::atomic<size_t>::is_always_lock_free);
+    std::atomic<size_t> activeVoiceCount;
 
    std::vector<std::unique_ptr<PolyProxyModule>> polyProxies;
    std::vector<PolyProxyOutput *> proxyOutputs;

@@ -4,6 +4,7 @@ import com.sillydevices.patchcore.internal.pointers.ModuleFactoryPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.internal.pointers.SynthLifetime
 import com.sillydevices.patchcore.internal.pointers.UserInputPointer
 import com.sillydevices.patchcore.ios.wrappers.ModuleParameterWrapper
 import com.sillydevices.patchcore.ios.wrappers.patchModuleExposeInput
@@ -27,13 +28,16 @@ import kotlinx.cinterop.memScoped
 @OptIn(ExperimentalForeignApi::class)
 actual object PlatformPatchModule {
 
-    actual fun new(moduleFactoryPointer: ModuleFactoryPointer, name: String, sampleRate: Int): ModulePointer {
+    internal actual fun new(
+        moduleFactoryPointer: ModuleFactoryPointer,
+        name: String,
+        sampleRate: Int,
+        lifetime: SynthLifetime
+    ): ModulePointer {
         return ModulePointer(
-        patchModuleNew(
-            moduleFactoryPointer.nativePointer,
-            name.cstr,
-            sampleRate
-        ))
+            patchModuleNew(moduleFactoryPointer.nativePointer, name.cstr, sampleRate),
+            lifetime
+        )
     }
 
     actual fun delete(patchModulePointer: ModulePointer) {
@@ -60,24 +64,24 @@ actual object PlatformPatchModule {
                     moduleName.cstr,
                     paramsArray,
                     paramCount.toULong()
-            ))
+                ),
+                patchModulePointer.lifetime
+            )
         }
     }
 
-    actual fun addModule(patchModulePointer: ModulePointer, modulePointer: ModulePointer): ModulePointer{
+    actual fun addModule(patchModulePointer: ModulePointer, modulePointer: ModulePointer): ModulePointer {
         return ModulePointer(
-            patchModuleAddModule(
-                patchModulePointer.nativePointer,
-                modulePointer.nativePointer
-        ))
+            patchModuleAddModule(patchModulePointer.nativePointer, modulePointer.nativePointer),
+            patchModulePointer.lifetime
+        )
     }
 
     actual fun getModule(patchModulePointer: ModulePointer, moduleName: String): ModulePointer {
         return ModulePointer(
-            patchModuleGetModule(
-                patchModulePointer.nativePointer,
-                moduleName.cstr
-        ))
+            patchModuleGetModule(patchModulePointer.nativePointer, moduleName.cstr),
+            patchModulePointer.lifetime
+        )
     }
 
     actual fun exposeInput(patchModulePointer: ModulePointer, inputPointer: ModuleInputPointer, withName: String) {

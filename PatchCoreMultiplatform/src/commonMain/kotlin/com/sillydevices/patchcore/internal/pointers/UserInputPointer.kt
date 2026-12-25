@@ -22,6 +22,7 @@
 
 package com.sillydevices.patchcore.internal.pointers
 
-data class UserInputPointer(
-    override val nativePointer: ULong
-): NativePointer
+class UserInputPointer internal constructor(
+    address: ULong,
+    lifetime: SynthLifetime
+) : SynthPointer(address, lifetime)

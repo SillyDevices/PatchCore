@@ -93,16 +93,16 @@ abstract class FlatModule(name: String): PatchModule(name, moduleNamePrefix = na
 
     @Deprecated("not needed in FlatModule, use = instead")
     override fun expose(input: ModuleInput, withName: String?): ModuleInputDelegateProvider {
-        return ModuleInputDelegateProvider(input, withName)
+        return super.expose(input, withName)
     }
 
     @Deprecated("not needed in FlatModule, use = instead")
     override fun expose(output: ModuleOutput, withName: String?): ModuleOutputDelegateProvider {
-        return ModuleOutputDelegateProvider(output, withName)
+        return super.expose(output, withName)
     }
 
     @Deprecated("not needed in FlatModule, use = instead")
     override fun <T: UserInput> expose(userInput: T, withName: String?): ModuleUserInputDelegateProvider<T> {
-        return ModuleUserInputDelegateProvider(userInput, withName)
+        return super.expose(userInput, withName)
     }
 }

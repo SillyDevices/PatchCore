@@ -24,37 +24,39 @@
 #define PATCHCORE_ENUMUSERINPUT_HPP
 
 #include "patchcore/module/input/UserInput.hpp"
+#include <atomic>
 #include <string>
 
 class EnumUserInput: public UserInput {
 public:
-    explicit EnumUserInput(std::string name, int defaultValue = 0): UserInput(name, UserInputType::ENUM) {
-        currentWaveForm = defaultValue;
-    };
+    explicit EnumUserInput(std::string name, int defaultValue = 0)
+        : UserInput(name, UserInputType::ENUM), currentValue(defaultValue) {}
     virtual ~EnumUserInput() = default;
 public:
 
-    virtual inline void setValue(int value){
-     currentWaveForm = value;
+    virtual inline void setValue(int value) {
+        currentValue.store(value, std::memory_order_relaxed);
     }
 
-    virtual inline int getValue(){
-        return currentWaveForm;
+    virtual inline int getValue() {
+        return currentValue.load(std::memory_order_relaxed);
     }
 
 public:
     void copyFrom(UserInput &other) {
         if (other.type != UserInputType::ENUM) {
-            throw std::runtime_error("Cannot copy from non-bool UserInput");
+            throw std::runtime_error("Cannot copy from non-enum UserInput");
         }
-        currentWaveForm = static_cast<EnumUserInput&>(other).currentWaveForm;
+        const auto& source = static_cast<const EnumUserInput&>(other);
+        currentValue.store(source.currentValue.load(std::memory_order_relaxed), std::memory_order_relaxed);
     }
 
     virtual ExposedModuleUserInput * createExposed(const std::string &withName) override;
     virtual std::unique_ptr<PolyProxyUserInput> createPolyProxy(std::vector<Module *> modulesToProxy) override;
 
 private:
-    int currentWaveForm = 0;
+    static_assert(std::atomic<int>::is_always_lock_free);
+    std::atomic<int> currentValue;
 };
 
 #endif //PATCHCORE_ENUMUSERINPUT_HPP

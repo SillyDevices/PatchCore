@@ -25,4 +25,9 @@ package com.sillydevices.patchcore.android.jni
 object ModularSynthJni {
     @JvmName("modularSynthNew")
     external fun modularSynthNew(moduleFactoryPointer: ULong, sampleRate: Int): ULong
+
+    external fun modularSynthGetFrameSize(): Int
+
+    @JvmName("modularSynthGetRenderFrame")
+    external fun modularSynthGetRenderFrame(pointer: ULong): Long
 }

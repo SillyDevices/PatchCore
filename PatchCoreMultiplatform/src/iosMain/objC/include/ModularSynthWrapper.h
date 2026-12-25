@@ -32,6 +32,8 @@ extern "C" {
 
 
 uintptr_t modularSynthNew(uintptr_t module_factory_pointer, int sample_rate);
+int modularSynthGetFrameSize(void);
+int64_t modularSynthGetRenderFrame(uintptr_t module_pointer);
 
 
 #ifdef __cplusplus

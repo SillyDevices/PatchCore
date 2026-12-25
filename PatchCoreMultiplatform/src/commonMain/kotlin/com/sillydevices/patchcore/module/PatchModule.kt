@@ -29,6 +29,7 @@ import com.sillydevices.patchcore.module.dsl.delegates.ModuleDelegate
 import com.sillydevices.patchcore.module.dsl.delegates.ModuleInputDelegate
 import com.sillydevices.patchcore.module.dsl.delegates.ModuleOutputDelegate
 import com.sillydevices.patchcore.module.dsl.delegates.ModuleUserInputDelegate
+import com.sillydevices.patchcore.module.io.callback.ModuleCallback
 import com.sillydevices.patchcore.module.io.input.ModuleInput
 import com.sillydevices.patchcore.module.io.input.ExposedModuleInput
 import com.sillydevices.patchcore.module.io.output.ModuleOutput
@@ -143,30 +144,42 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
         }
     }
 
-    protected val modules = mutableListOf<Module>()
+    private val registeredModules = mutableListOf<Module>()
+    protected val modules: List<Module> get() = registeredModules
     protected val modulesSettings = mutableMapOf<Module, ModuleSettings<*>>()
     val sampleRate: Int = 44100 //TODO: make it configurable
 
-    protected val exposedInputs = mutableListOf<ExposedModuleInput>()
-    protected val exposedOutputs = mutableListOf<ExposedModuleOutput>()
-    protected val exposedUserInputs = mutableListOf<ExposedModuleUserInput>()
+    private val _exposedInputs = mutableListOf<ExposedModuleInput>()
+    private val _exposedOutputs = mutableListOf<ExposedModuleOutput>()
+    private val _exposedUserInputs = mutableListOf<ExposedModuleUserInput>()
+
+    protected val exposedInputs: List<ExposedModuleInput> get() = _exposedInputs
+    protected val exposedOutputs: List<ExposedModuleOutput> get() = _exposedOutputs
+    protected val exposedUserInputs: List<ExposedModuleUserInput> get() = _exposedUserInputs
 
     protected fun <T:Module> registeredModuleInternal(module: T, settings: ModuleSettings<T>?): T {
-        modules.add(module)
+        module.registerOnce()
+        registeredModules.add(module)
         if (settings != null){
             modulesSettings.put(module, settings)
         }
         return module
     }
 
-    private fun exposeInput(input: ModuleInput, name: String = input.name): ModuleInput =
-        input.createExposed(moduleName = this.name, withName = name).also { exposedInputs.add(it) }
+    private fun exposeInput(input: ModuleInput, name: String): ModuleInput {
+        checkCanRegisterIO(name)
+        return input.createExposed(this.name, name).also { _exposedInputs.add(it) }
+    }
 
-    private fun exposeOutput(output: ModuleOutput, name: String = output.name): ModuleOutput =
-        output.createExposed(moduleName = this.name, withName = name).also { exposedOutputs.add(it) }
+    private fun exposeOutput(output: ModuleOutput, name: String): ModuleOutput {
+        checkCanRegisterIO(name)
+        return output.createExposed(this.name, name).also { _exposedOutputs.add(it) }
+    }
 
-    private fun <T: UserInput> exposeUserInput(userInput: T, name: String = userInput.name): T =
-        userInput.createExposed<T>(moduleName = this.name, withName = name).also { exposedUserInputs.add(it as ExposedModuleUserInput) }
+    private fun <T : UserInput> exposeUserInput(userInput: T, name: String): T {
+        checkCanRegisterIO(name)
+        return userInput.createExposed<T>(this.name, name).also { _exposedUserInputs.add(it as ExposedModuleUserInput) }
+    }
 
     open val patch: Patch = Patch()
 
@@ -281,6 +294,31 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
         }
     }
 
+    internal override fun forEachCallback(action: (ModuleCallback<*>) -> Unit) {
+        super.forEachCallback(action)
+        modules.forEach { it.forEachCallback(action) }
+    }
+
+    internal override fun onInitialized() {
+        super.onInitialized()
+        modules.forEach { it.onInitialized() }
+    }
+
+    internal override fun checkCanClose() {
+        super.checkCanClose()
+        modules.forEach { it.checkCanClose() }
+    }
+
+    internal override fun onClosing() {
+        super.onClosing()
+        modules.forEach { it.onClosing() }
+    }
+
+    internal override fun onClosed() {
+        modules.forEach { it.onClosed() }
+        super.onClosed()
+    }
+
     override fun applyContext(context: ModuleContext) {
         context as? PatchModuleContext ?: throw IllegalArgumentException("Context must be of type PatchModuleContext")
         super.applyContext(context)
@@ -382,6 +420,10 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
         }
     }
 
+    /**
+     * Declare a fresh module instance. To reference an existing module or port, use a regular
+     * Kotlin property instead of declaring it a second time with this delegate.
+     */
     protected fun <T : Module> module(createModule: CreateModuleContext<T>.()->T): CreateModuleDelegateProvider<T> {
         return CreateModuleDelegateProvider(createModule)
     }
@@ -392,14 +434,17 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
     }
 
     protected open fun expose(input: ModuleInput, withName: String? = null): ModuleInputDelegateProvider {
+        checkCanRegisterIO(withName ?: input.name)
         return ModuleInputDelegateProvider(input, withName)
     }
 
     protected open fun expose(output: ModuleOutput, withName: String? = null): ModuleOutputDelegateProvider {
+        checkCanRegisterIO(withName ?: output.name)
         return ModuleOutputDelegateProvider(output, withName)
     }
 
     protected open fun <T: UserInput> expose(userInput: T, withName: String? = null): ModuleUserInputDelegateProvider<T> {
+        checkCanRegisterIO(withName ?: userInput.name)
         return ModuleUserInputDelegateProvider(userInput, withName)
     }
 

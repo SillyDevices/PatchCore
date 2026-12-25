@@ -29,6 +29,52 @@
 static auto waveTableProvider = DefaultWaveTableProvider(44100);
 static auto factory = DefaultModuleFactory(&waveTableProvider, nullptr);
 
+TEST(PolyModuleTest, InactiveVoicesDoNotRepeatTheirLastOutputBlock) {
+    PolyModule poly(&factory, "poly", 44100, 2);
+    auto* source = poly.createModule(CONST_MODULE_TYPE_NAME, "constant",
+                                    {{CONST_MODULE_PARAMETER_VALUE, ModuleParameter(0.25f)}});
+    auto* output = source->getModuleOutput(CONST_MODULE_OUTPUT);
+    auto* mix = poly.exposeOutput(output, "mix");
+    auto* second = poly.exposeDemuxOutput(output, "second", 1);
+    int64_t frame = 0;
+    auto render = [&](size_t count, bool perSample) {
+        poly.setActiveVoiceCount(count);
+        poly.onStartBlock({PATCHCORE_BLOCK_SIZE, 44100, frame});
+        if (perSample) {
+            for (int i = 0; i < PATCHCORE_BLOCK_SIZE; ++i) poly.processSample(i);
+        } else {
+            poly.processBlock();
+        }
+        for (int i = 0; i < PATCHCORE_BLOCK_SIZE; ++i) {
+            ASSERT_FLOAT_EQ(mix->value[i], count * 0.25f);
+            ASSERT_FLOAT_EQ(second->value[i], count == 2 ? 0.25f : 0.f);
+        }
+        frame += PATCHCORE_BLOCK_SIZE;
+    };
+    render(2, false);
+    render(1, false);
+    render(2, true);
+    render(0, true);
+    render(2, false);
+}
+
+TEST(PolyModuleTest, ExposedInputsKeepTheDisconnectedValueThroughBothProxyLayers) {
+    PolyModule poly(&factory, "poly", 44100, 2);
+    auto* mod = poly.createModule(ATTENUVERTER_MODULE_TYPE_NAME, "mod",
+                                 {{ATTENUVERTER_MODULE_PARAMETER_VALUE, ModuleParameter(0.75f)}});
+    auto* input = poly.exposeInput(mod->getModuleInput(ATTENUVERTER_MODULE_INPUT_INPUT), "level");
+    EXPECT_FLOAT_EQ(input->getDisconnectedValue(), 0.75f);
+    EXPECT_FLOAT_EQ(input->value.front(), 0.75f);
+    input->value.fill(0.f);
+    input->disconnect();
+    EXPECT_FLOAT_EQ(input->value.back(), 0.75f);
+    for (size_t i = 0; i < poly.getVoiceCount(); ++i) {
+        auto* voiceInput = poly.getVoice(i)->getModuleInput("level");
+        EXPECT_FLOAT_EQ(voiceInput->getDisconnectedValue(), 0.75f);
+        EXPECT_FLOAT_EQ(voiceInput->value.front(), 0.75f);
+    }
+}
+
 TEST(PolyModuleTest, PatchModuleToPolyBasicOutputTest) {
     auto synth = new ModularSynth(&factory, 44100);
     ASSERT_NE(synth,nullptr);

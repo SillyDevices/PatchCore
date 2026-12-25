@@ -23,7 +23,30 @@
 #include <patchcore/module/factory/DefaultModuleFactory.hpp>
 #include <gtest/gtest.h>
 #include <patchcore/modules/ConstModule.hpp>
+#include <patchcore/modules/vco/MultiVCOModule.hpp>
 #include <patchcore/module/buffer/BlockContext.hpp>
+
+TEST(CopyModuleTest, CloneKeepsIndependentEnumAndBoolValues) {
+    DefaultWaveTableProvider tables(44100);
+    MultiVCOModule source("vco", 44100, &tables);
+    auto* waveform = dynamic_cast<EnumUserInput*>(source.getUserInput(VCO_INPUT_WAVEFORM));
+    auto* singleShot = dynamic_cast<BoolUserInput*>(source.getUserInput(VCO_INPUT_SINGLE_SHOT));
+    ASSERT_NE(waveform, nullptr);
+    ASSERT_NE(singleShot, nullptr);
+    waveform->setValue(static_cast<int>(WaveForm::TRIANGLE));
+    singleShot->setValue(true);
+
+    auto clone = source.clone();
+    waveform->setValue(static_cast<int>(WaveForm::SAW));
+    singleShot->setValue(false);
+
+    auto* clonedWaveform = dynamic_cast<EnumUserInput*>(clone->getUserInput(VCO_INPUT_WAVEFORM));
+    auto* clonedSingleShot = dynamic_cast<BoolUserInput*>(clone->getUserInput(VCO_INPUT_SINGLE_SHOT));
+    ASSERT_NE(clonedWaveform, nullptr);
+    ASSERT_NE(clonedSingleShot, nullptr);
+    EXPECT_EQ(clonedWaveform->getValue(), static_cast<int>(WaveForm::TRIANGLE));
+    EXPECT_TRUE(clonedSingleShot->getValue());
+}
 
 TEST(CopyModuleTest, constModuleCopyTest) {
     auto waveTableProvider = new DefaultWaveTableProvider(44100);

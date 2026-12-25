@@ -22,6 +22,7 @@
 
 package com.sillydevices.patchcore.platform.module
 
+import com.sillydevices.patchcore.internal.pointers.ModuleCallbackPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
@@ -33,4 +34,5 @@ expect object PlatformModule {
     fun getModuleOutput(modulePointer: ModulePointer, outputName: String): ModuleOutputPointer
     fun getModuleInput(modulePointer: ModulePointer, inputName: String): ModuleInputPointer
     fun getUserInput(modulePointer: ModulePointer, userInputName: String): UserInputPointer
+    fun getModuleCallback(modulePointer: ModulePointer, callbackName: String): ModuleCallbackPointer
 }

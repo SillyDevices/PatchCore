@@ -24,10 +24,12 @@ package com.sillydevices.patchcore.context
 
 import com.sillydevices.patchcore.context.factory.ContextFactory
 import com.sillydevices.patchcore.internal.NativeContextWithPointer
+import com.sillydevices.patchcore.internal.pointers.ModuleCallbackPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
 import com.sillydevices.patchcore.internal.pointers.UserInputPointer
+import com.sillydevices.patchcore.module.io.callback.ModuleCallback
 import com.sillydevices.patchcore.module.io.input.ModuleInput
 import com.sillydevices.patchcore.module.io.output.ModuleOutput
 import com.sillydevices.patchcore.module.io.user.UserInput
@@ -39,6 +41,7 @@ interface ModuleContext: NativeContextWithPointer<ModulePointer> {
     fun getModuleInputPointer(input: ModuleInput): ModuleInputPointer
     fun getModuleOutputPointer(output: ModuleOutput): ModuleOutputPointer
     fun getUserInputPointer(userInput: UserInput): UserInputPointer
+    fun getModuleCallbackPointer(callback: ModuleCallback<*>): ModuleCallbackPointer
 }
 
 open class ModuleContextImpl(
@@ -65,6 +68,12 @@ open class ModuleContextImpl(
         return PlatformModule.getUserInput(_pointer, userInput.name)
     }
 
+    override fun getModuleCallbackPointer(callback: ModuleCallback<*>): ModuleCallbackPointer {
+        val pointer = PlatformModule.getModuleCallback(getPointer(), callback.name)
+        check(pointer.nativePointer != 0uL) { "Missing native callback ${callback.moduleName}.${callback.name}" }
+        return pointer
+    }
+
     override fun getContextFactory(): ContextFactory {
         return _contextFactory
     }
@@ -89,5 +98,9 @@ object EmptyModuleContext : ModuleContext {
 
     override fun getUserInputPointer(userInput: UserInput): UserInputPointer {
         throw UnsupportedOperationException("EmptyModuleContext does not support user input pointers")
+    }
+
+    override fun getModuleCallbackPointer(callback: ModuleCallback<*>): ModuleCallbackPointer {
+        throw UnsupportedOperationException("EmptyModuleContext does not support callback pointers")
     }
 }

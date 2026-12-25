@@ -95,6 +95,71 @@ class SoundEngine {
 }
 ```
 
+## Synth lifetime
+
+Each `by module { ... }` declaration must return a fresh module instance, including nested patches.
+Use a regular Kotlin property for an alias (e.g. `val onHit = monitor.onTrigger`) or `expose()` for
+a patch port. Registering the same instance twice throws `IllegalStateException` while building
+the DSL, even before `createSynth()`. Pass each synth instance to `createSynth()` only once.
+
+Declare inputs, outputs, user inputs, callbacks and exposed ports (including `exposeDemux`) during
+construction. A module's ports are fixed when the parent registers it, or at `createSynth()` for
+the root. Late registration, for example through `by lazy` first accessed in `config {}`, throws
+`IllegalStateException`. You can still set parameters, subscribe to existing callbacks and change
+connections between existing ports.
+
+Stop rendering and external access to the graph before calling `synth.release()` on the control thread.
+It waits for callback handlers, then deletes the native graph. Do not call it from a handler.
+After release, accessing native state through the synth, its modules, ports or saved Kotlin pointer
+objects throws `IllegalStateException`. This also applies to objects already bound when Kotlin
+configuration fails. Create a fresh graph to start again. The lifetime check cannot protect raw
+addresses or direct buffer views already handed out, such as an `IndicatorBuffer` and its list.
+Stop reading them before release.
+
+## Scheduling and observing triggers
+
+`ScheduledTriggerModule` (in `modules.input`) sets `output` to 1 on each trigger frame and 0 otherwise. `TriggerCallbackModule` (in `modules`) observes rising edges from any patchable signal, even without a connection to the audio output.
+
+```kotlin
+class TriggerSynth : ModularSynth() {
+    val hits by module { ScheduledTriggerModule(auto, capacity = 1024) }
+    val monitor by module { TriggerCallbackModule(auto) }
+
+    override val patch = createPatch {
+        hits.output connect monitor.trigger
+    }
+}
+
+val synth = patchCore.createSynth(TriggerSynth())
+synth.monitor.onTrigger { edge ->
+    // Runs on this port's delivery thread, not on the audio or UI thread.
+    println("frame=${edge.frame}, detected=${edge.timeNanos} ns")
+}
+// Submit ahead of rendering. All lanes of a sequence should share one start frame.
+val start = synth.renderFrame + synth.sampleRate / 10
+val accepted = synth.hits.scheduleTrigger(frame = start, velocity = 0.8f)
+// Poll while the synth is alive; null until the first edge is processed.
+val latest = synth.monitor.lastTrigger
+```
+
+- `renderFrame` counts completed frames, advancing by `frameSize` per DSP block. Neither value describes device playback latency.
+- Schedule in strictly increasing frame order. `false` means invalid velocity (must be finite and in `0..1`), full queue, known past frame, duplicate frame or out-of-order frame. Acceptance is not a playback acknowledgment. A lane that misses a deadline, e.g. while disconnected, skips expired events.
+- Adjacent triggers form a single high pulse, even across DSP blocks. For example, events at frames 63 and 64 update `hits.velocity` on both frames, but `monitor` reports only the rising edge at 63. Leave at least one low frame between triggers if you need separate callbacks.
+- `hits.velocity` holds its value until the next trigger. `hits.trigger()` requests the first unscheduled frame, waiting for another block if necessary. Only one manual request can be pending. `hits.clearScheduledTriggers()` cancels both kinds of pending requests, not a block already prepared.
+- `lastTrigger` is a non-consuming snapshot, not an event log. `frame` is the exact frame at the input. `timeNanos` is `CLOCK_MONOTONIC` when DSP detected the edge, **not** when it reached the speakers. Multiple frames can be processed in quick succession in a single callback.
+- `monitor.onTrigger { ... }` installs or replaces one handler. You can also subscribe before `createSynth`. Replacement preserves unread edges. `monitor.onTrigger(null)` unsubscribes, clears the queue and wakes the reader; it is safe inside the handler. An exception is reported and stops that subscription.
+- Only the Kotlin delivery thread polls the queue. It drains available events without pausing and backs off from 1 to 5 ms when idle. The audio thread never signals the reader. Polling affects delivery latency, not the recorded frame or timestamp.
+- Each port delivers one event at a time. The default queue holds **128** unread events, including for `TriggerCallbackModule`. When full, it rejects new events without overwriting the queue. `monitor.onTrigger.droppedEventCount` counts rejections. `lastTrigger` still updates on every edge.
+- Place these modules outside `PolyModule`. Stop rendering, scheduling and polling first, then call `synth.release()` from the control thread. It waits for running handlers to return. Don't call it from a handler.
+
+**Reconnecting a trigger lane:** Disconnecting does not clear the schedule or reset the receiver's edge detector. If the last frame was high, the receiver can miss the first pulse after reconnection. To restart with a fresh schedule:
+
+1. Stop submitting triggers and call `synth.hits.clearScheduledTriggers()` on the control thread before reconnecting.
+2. Reconnect the lane and let both modules process one full DSP block with the trigger signal low.
+3. Schedule new events using the current `synth.renderFrame` as the reference.
+
+See [ModuleCallback architecture](docs/ModuleCallback-architecture.md) for the generic port API and the C++ field format.
+
 ---
 # Setup
 ## Using as dependency
@@ -102,13 +167,13 @@ Add the dependency to your build.gradle.kts
 ```kotlin
 // for kotlin multiplatform projects
 commonMain.dependencies {
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.4.0")
+    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.5.0")
 }
 // for android projects
 dependencies {
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.4.0")
+    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.5.0")
     // or
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform-android:0.4.0")
+    implementation("com.sillydevices.patchcore:patchcore-multiplatform-android:0.5.0")
 }
 
 ```
@@ -158,7 +223,7 @@ add dependency to app module build.gradle.kts
 ```kotlin
 //build.gradle.kts
 dependencies {
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.4.0")
+    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.5.0")
 }
 ```
 

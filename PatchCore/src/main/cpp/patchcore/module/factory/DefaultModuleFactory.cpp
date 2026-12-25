@@ -73,6 +73,10 @@ std::unique_ptr<Module> DefaultModuleFactory::createModule(const std::string& mo
         return std::make_unique<ADSREnvelopeModule>(moduleName, sampleRate, parameters);
     } else if (moduleTypeName == FADE_ENVELOPE_MODULE_TYPE_NAME) {
         return std::make_unique<FadeEnvelopeModule>(moduleName, sampleRate, parameters);
+    } else if (moduleTypeName == SCHEDULED_TRIGGER_MODULE_TYPE_NAME) {
+        return std::make_unique<ScheduledTriggerModule>(moduleName, sampleRate, parameters);
+    } else if (moduleTypeName == TRIGGER_CALLBACK_MODULE_TYPE_NAME) {
+        return std::make_unique<TriggerCallbackModule>(moduleName, sampleRate);
     } else if (moduleTypeName == KEYBOARD_MODULE_TYPE_NAME) {
         return std::make_unique<SingleKeyboardModule>(moduleName, sampleRate);
     } else if (moduleTypeName == MULTI_KEYBOARD_MODULE_TYPE_NAME) {

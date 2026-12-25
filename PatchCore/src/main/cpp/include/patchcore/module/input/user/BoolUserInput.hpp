@@ -24,20 +24,22 @@
 #define PATCHCORE_BOOLUSERINPUT_HPP
 
 #include "patchcore/module/input/UserInput.hpp"
+#include <atomic>
 #include <string>
 
 class BoolUserInput: public UserInput {
 public:
-    explicit BoolUserInput(std::string name, bool initial = false): UserInput(name, UserInputType::BOOL), currentValue(initial) {};
+    explicit BoolUserInput(std::string name, bool initial = false)
+        : UserInput(name, UserInputType::BOOL), currentValue(initial) {}
     virtual ~BoolUserInput() = default;
 public:
 
-    inline virtual void setValue(bool value){
-        currentValue = value;
+    virtual inline void setValue(bool value) {
+        currentValue.store(value, std::memory_order_relaxed);
     }
 
-    inline virtual bool getValue(){
-        return currentValue;
+    virtual inline bool getValue() {
+        return currentValue.load(std::memory_order_relaxed);
     }
 
 public:
@@ -45,14 +47,16 @@ public:
         if (other.type != UserInputType::BOOL) {
             throw std::runtime_error("Cannot copy from non-bool UserInput");
         }
-        currentValue = dynamic_cast<BoolUserInput&>(other).currentValue;
+        const auto& source = dynamic_cast<const BoolUserInput&>(other);
+        currentValue.store(source.currentValue.load(std::memory_order_relaxed), std::memory_order_relaxed);
     }
 
     ExposedModuleUserInput * createExposed(const std::string &withName) override;
     virtual std::unique_ptr<PolyProxyUserInput> createPolyProxy(std::vector<Module *> modulesToProxy) override;
 
 private:
-    bool currentValue;
+    static_assert(std::atomic<bool>::is_always_lock_free);
+    std::atomic<bool> currentValue;
 };
 
 #endif //PATCHCORE_BOOLUSERINPUT_HPP

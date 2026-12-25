@@ -46,3 +46,8 @@ uintptr_t moduleGetUserInput(uintptr_t module_pointer, char* input_name) {
     auto pointerLong = reinterpret_cast<uintptr_t>(result);
     return pointerLong;
 }
+
+uintptr_t moduleGetModuleCallback(uintptr_t module_pointer, const char* callback_name) {
+    auto* module = reinterpret_cast<Module*>(module_pointer);
+    return reinterpret_cast<uintptr_t>(module->getCallback(callback_name));
+}

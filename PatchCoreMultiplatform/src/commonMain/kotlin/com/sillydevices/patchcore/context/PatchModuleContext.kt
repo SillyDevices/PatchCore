@@ -77,19 +77,26 @@ open class PatchModuleContextImpl(
 
     //TODO rename, now it is confusing(create new patchmodule within current patchmodule or create new patchmodule)
     override fun createPatchModule(newPatchModule: PatchModule): ModulePointer {
+        val lifetime = getPointer().lifetime
+        lifetime.checkAlive()
         return PlatformPatchModule.new(
             moduleFactory.pointer,
             newPatchModule.name,
-            newPatchModule.sampleRate)
+            newPatchModule.sampleRate,
+            lifetime
+        )
     }
 
     override fun createPolyModule(newPolyModule: PolyModule): ModulePointer {
-       return PlatformPolyModule.new(
+        val lifetime = getPointer().lifetime
+        lifetime.checkAlive()
+        return PlatformPolyModule.new(
             moduleFactory.pointer,
             newPolyModule.name,
             newPolyModule.sampleRate,
-            newPolyModule.polyphonyCount
-       )
+            newPolyModule.polyphonyCount,
+            lifetime
+        )
     }
 
     override fun addModule(pointer: ModulePointer, name: String): ModulePointer {

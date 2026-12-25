@@ -29,4 +29,6 @@ object ModuleJni {
     external fun moduleGetModuleInput(modulePointer: ULong, inputName: String): ULong
     @JvmName("moduleGetUserInput")
     external fun moduleGetUserInput(modulePointer: ULong, inputName: String): ULong
+    @JvmName("moduleGetModuleCallback")
+    external fun moduleGetModuleCallback(modulePointer: ULong, callbackName: String): ULong
 }

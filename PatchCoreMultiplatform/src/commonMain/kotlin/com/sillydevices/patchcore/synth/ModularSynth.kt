@@ -24,8 +24,6 @@ package com.sillydevices.patchcore.synth
 
 import com.sillydevices.patchcore.context.ModularSynthContext
 import com.sillydevices.patchcore.context.ModuleContext
-import com.sillydevices.patchcore.context.PatchCoreContext
-import com.sillydevices.patchcore.context.PatchModuleContext
 import com.sillydevices.patchcore.module.PatchModule
 
 open class ModularSynth(): PatchModule("synth") {
@@ -33,15 +31,50 @@ open class ModularSynth(): PatchModule("synth") {
     val leftOutput = registerInput("left")
     val rightOutput = registerInput("right")
 
+    private var released = false
+    private val synthContext: ModularSynthContext
+        get() {
+            check(!released) { "ModularSynth has been released" }
+            return moduleContext as? ModularSynthContext ?: error("ModularSynth has not been created")
+        }
+
+    /** Audio frames per DSP block, independent of the device's callback buffer size. */
+    val frameSize: Int
+        get() = synthContext.frameSize
+
+    /**
+     * Number of frames rendered by this synth, starting at zero and advancing by [frameSize] per block.
+     * This is not the device playback position. The next block may already be in progress,
+     * so schedule events ahead of this value. Stop reading before calling [release].
+     */
+    val renderFrame: Long
+        get() = synthContext.renderFrame
 
     override fun applyContext(context: ModuleContext) {
         context as? ModularSynthContext ?: throw IllegalArgumentException("Context must be of type ModularSynthContext not ${context::class.simpleName}")
-        super.applyContext(context)
+        check(moduleContext !== context) { "ModularSynth already initialized" }
+        try {
+            super.applyContext(context)
+            onInitialized()
+        } catch (failure: Throwable) {
+            // Binding or initialization can fail partway through the graph.
+            if (moduleContext === context && !released) release()
+            throw failure
+        }
     }
 
+    /**
+     * Stop rendering and external access to the graph first. Call on the control thread, not
+     * from a delivery handler. After release, native access through any module or port of this
+     * synth throws [IllegalStateException].
+     */
     fun release() {
-        val context = moduleContext as? PatchModuleContext
-            ?: throw IllegalArgumentException("Context must be of type PatchModuleContext")
+        val context = synthContext
+        checkCanClose()
+        released = true
+        // Stop the whole graph before waiting for any module. Only the root owns native deletion.
+        onClosing()
+        onClosed()
         context.release()
     }
 }

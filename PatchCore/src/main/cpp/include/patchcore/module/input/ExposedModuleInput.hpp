@@ -30,9 +30,10 @@
 //TODO move implementation to .cpp
 class ExposedModuleInput: public ModuleInput {
 public:
-    ExposedModuleInput(const std::string& inputName, ModuleInput* input): ModuleInput(inputName), _input(input) {
-
-    };
+    ExposedModuleInput(const std::string& inputName, ModuleInput* input)
+        : ModuleInput(inputName, input->getDisconnectedValue()), _input(input) {
+        value.fill(getDisconnectedValue());
+    }
 
     virtual ~ExposedModuleInput() = default;
 

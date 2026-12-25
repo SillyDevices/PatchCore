@@ -119,16 +119,14 @@ void PatchModule::processBlock() {
     }
 }
 
-Module* PatchModule::createModule(const std::string &moduleTypeName, const std::string &moduleName,
-                                       const std::map<std::string, ModuleParameter> &parameters) {
+Module* PatchModule::createModule(const std::string& moduleTypeName, const std::string& moduleName,
+                                 const std::map<std::string, ModuleParameter>& parameters) {
     auto module = _factory->createModule(moduleTypeName, moduleName, sampleRate, parameters);
     if (module == nullptr) {
         throw std::runtime_error("Module creation failed for type: " + moduleTypeName);
     }
     return addModule(std::move(module));
-
 }
-
 
 Module* PatchModule::addModule(std::unique_ptr<Module> module) {
     _modules.push_back(std::move(module));
@@ -332,6 +330,6 @@ Module* PatchModule::findDirectOwnedModule(const Module* module) const {
 }
 
 std::unique_ptr<PolyProxyModule> PatchModule::createPolyModuleProxy(PolyModule* polyModule) const {
-    //TODO create special proxy with add delete patch functions
+    requireNoCallbacksForDefaultProxy();
     return std::make_unique<PolyProxyPatchModule>(_factory, this, polyModule);
 }

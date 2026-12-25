@@ -90,6 +90,14 @@ UserInput *PolyProxyPatchModule::getUserInput(const std::string& inputName) {
     return PolyModule::getUserInput(inputName);
 }
 
+const std::unordered_map<std::string, BaseModuleCallback*>& PolyProxyPatchModule::getCallbacks() const {
+    return PolyModule::getCallbacks();
+}
+
+BaseModuleCallback* PolyProxyPatchModule::getCallback(const std::string& callbackName) const {
+    return PolyModule::getCallback(callbackName);
+}
+
 
 
 

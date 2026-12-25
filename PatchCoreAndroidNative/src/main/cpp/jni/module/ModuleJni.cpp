@@ -77,3 +77,13 @@ Java_com_sillydevices_patchcore_android_jni_module_ModuleJni_moduleGetUserInput(
 //    ALOGD("Returning pointer: %ld", pointerLong);
     return pointerLong;
 }
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_sillydevices_patchcore_android_jni_module_ModuleJni_moduleGetModuleCallback(
+        JNIEnv* env, jobject, jlong module, jstring name) {
+    const auto* chars = env->GetStringUTFChars(name, nullptr);
+    if (!chars) return 0;
+    auto* callback = reinterpret_cast<Module*>(module)->getCallback(chars);
+    env->ReleaseStringUTFChars(name, chars);
+    return reinterpret_cast<jlong>(callback);
+}

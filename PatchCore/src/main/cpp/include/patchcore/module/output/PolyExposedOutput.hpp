@@ -31,10 +31,6 @@ public:
     PolyExposedOutput(PolyProxyOutput *output, const std::string& withName)
         : ModuleOutput(withName), PolyProxyOutput(*output), ExposedModuleOutput(withName, output) { }
     ~PolyExposedOutput() override = default;
-
-    void sumVoiceBlocks() override {
-        PolyProxyOutput::sumVoiceBlocks();
-    }
 };
 
 #endif //PATCHCORE_POLYEXPOSEDOUTPUT_HPP

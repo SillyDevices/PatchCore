@@ -49,6 +49,8 @@ public open class ModuleType(val value: String) {
     object VCA: ModuleType("VCA")
     object FixedHardClip: ModuleType("FIXED_HARD_CLIP")
 
+    object ScheduledTrigger: ModuleType("SCHEDULED_TRIGGER")
+    object TriggerCallback: ModuleType("TRIGGER_CALLBACK")
     object Keyboard: ModuleType("KEYBOARD")
     object MultiKeyboard: ModuleType("MULTI_KEYBOARD")
 }

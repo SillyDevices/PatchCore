@@ -23,6 +23,7 @@
 package com.sillydevices.patchcore.platform.module
 
 import com.sillydevices.patchcore.android.jni.module.ModuleJni
+import com.sillydevices.patchcore.internal.pointers.ModuleCallbackPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleInputPointer
 import com.sillydevices.patchcore.internal.pointers.ModuleOutputPointer
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
@@ -33,19 +34,29 @@ actual object PlatformModule {
 
     actual fun getModuleOutput(modulePointer: ModulePointer, outputName: String): ModuleOutputPointer {
         return ModuleOutputPointer(
-            ModuleJni.moduleGetModuleOutput(modulePointer.nativePointer, outputName)
+            ModuleJni.moduleGetModuleOutput(modulePointer.nativePointer, outputName),
+            modulePointer.lifetime
         )
     }
 
     actual fun getModuleInput(modulePointer: ModulePointer, inputName: String): ModuleInputPointer {
         return ModuleInputPointer(
-            ModuleJni.moduleGetModuleInput(modulePointer.nativePointer, inputName)
+            ModuleJni.moduleGetModuleInput(modulePointer.nativePointer, inputName),
+            modulePointer.lifetime
         )
     }
 
     actual fun getUserInput(modulePointer: ModulePointer, userInputName: String): UserInputPointer {
         return UserInputPointer(
-            ModuleJni.moduleGetUserInput(modulePointer.nativePointer, userInputName)
+            ModuleJni.moduleGetUserInput(modulePointer.nativePointer, userInputName),
+            modulePointer.lifetime
+        )
+    }
+
+    actual fun getModuleCallback(modulePointer: ModulePointer, callbackName: String): ModuleCallbackPointer {
+        return ModuleCallbackPointer(
+            ModuleJni.moduleGetModuleCallback(modulePointer.nativePointer, callbackName),
+            modulePointer.lifetime
         )
     }
 }

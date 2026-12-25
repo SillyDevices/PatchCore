@@ -26,40 +26,64 @@ import com.sillydevices.patchcore.context.EmptyModuleContext
 import com.sillydevices.patchcore.context.ModuleContext
 import com.sillydevices.patchcore.context.PatchModuleContext
 import com.sillydevices.patchcore.internal.pointers.ModulePointer
+import com.sillydevices.patchcore.module.io.callback.CallbackEventReader
+import com.sillydevices.patchcore.module.io.callback.ModuleCallback
 import com.sillydevices.patchcore.module.io.input.ModuleInput
 import com.sillydevices.patchcore.module.io.output.ModuleOutput
 import com.sillydevices.patchcore.module.io.user.UserInput
 
 abstract class Module(val name: String) {
 
-    protected val registeredInputs = mutableListOf<ModuleInput>()
-    protected val registeredOutputs = mutableListOf<ModuleOutput>()
-    protected val registeredUserInputs = mutableListOf<UserInput>()
+    private val inputs = mutableListOf<ModuleInput>()
+    private val outputs = mutableListOf<ModuleOutput>()
+    private val userInputs = mutableListOf<UserInput>()
+    private val callbacks = mutableListOf<ModuleCallback<*>>()
 
-    protected fun registerInput(name: String): ModuleInput {
-        val input = ModuleInput(this.name, name)
-        registerInput(input)
-        return input
+    protected val registeredInputs: List<ModuleInput> get() = inputs
+    protected val registeredOutputs: List<ModuleOutput> get() = outputs
+    protected val registeredUserInputs: List<UserInput> get() = userInputs
+
+    // Registration is permanent, even if graph creation fails or the synth is released.
+    private var registered = false
+    private val registrationOpen: Boolean get() = !registered && moduleContext === EmptyModuleContext
+
+    internal fun registerOnce() {
+        check(registrationOpen) {
+            "Module '$name' is already registered. Create a new instance for each declaration."
+        }
+        registered = true
     }
 
-    private fun <T:ModuleInput> registerInput(input: T): T {
-        registeredInputs.add(input)
-        return input
+    /** Declare ports during construction. Configuration may only use existing ports. */
+    protected fun checkCanRegisterIO(portName: String) {
+        check(registrationOpen) {
+            "Cannot register port '$name.$portName' after module registration"
+        }
+    }
+
+    protected fun <T> registerCallback(name: String, decode: (CallbackEventReader) -> T): ModuleCallback<T> {
+        checkCanRegisterIO(name)
+        require(callbacks.none { it.name == name }) { "Duplicate callback $name" }
+        return ModuleCallback(this.name, name, decode).also { callbacks.add(it) }
+    }
+
+    internal open fun forEachCallback(action: (ModuleCallback<*>) -> Unit) {
+        callbacks.forEach(action)
+    }
+
+    protected fun registerInput(name: String): ModuleInput {
+        checkCanRegisterIO(name)
+        return ModuleInput(this.name, name).also { inputs.add(it) }
     }
 
     protected fun registerOutput(name: String): ModuleOutput {
-        val output = ModuleOutput(this.name, name)
-        registerOutput(output)
-        return output
+        checkCanRegisterIO(name)
+        return ModuleOutput(this.name, name).also { outputs.add(it) }
     }
 
-    private fun <T:ModuleOutput> registerOutput(output: T): T {
-        registeredOutputs.add(output)
-        return output
-    }
-
-    protected fun <T: UserInput> registerUserInput(userInput: T): T {
-        registeredUserInputs.add(userInput)
+    protected fun <T : UserInput> registerUserInput(userInput: T): T {
+        checkCanRegisterIO(userInput.name)
+        userInputs.add(userInput)
         return userInput
     }
 
@@ -71,9 +95,30 @@ abstract class Module(val name: String) {
             throw IllegalStateException("Module context is already set. Cannot apply context again.")
         }
         this.moduleContext = context
+        for (callback in callbacks) {
+            callback.applyParentContext(context.getModuleCallbackPointer(callback), context)
+        }
     }
 
-    //Context and so on
+    // Run each phase across the whole graph before starting the next one.
+    internal open fun onInitialized() {
+        callbacks.forEach { it.activate() }
+    }
+
+    internal open fun checkCanClose() {
+        callbacks.forEach {
+            check(!it.isDeliveryThread()) { "Cannot release a synth from its callback" }
+        }
+    }
+
+    internal open fun onClosing() {
+        callbacks.forEach { it.close() }
+    }
+
+    internal open fun onClosed() {
+        callbacks.forEach { it.awaitClosed() }
+    }
+
     internal abstract fun createFrom(context: PatchModuleContext)
 
     open val pointer: ModulePointer
