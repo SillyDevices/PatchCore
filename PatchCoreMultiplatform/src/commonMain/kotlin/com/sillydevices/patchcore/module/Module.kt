@@ -40,6 +40,16 @@ abstract class Module(val name: String) {
 
     private val callbacks = mutableListOf<ModuleCallback<*>>()
 
+    // Registration is permanent, even if graph creation fails or the synth is released.
+    private var registered = false
+
+    internal fun registerOnce() {
+        check(!registered && moduleContext === EmptyModuleContext) {
+            "Module '$name' is already registered. Create a new instance for each declaration."
+        }
+        registered = true
+    }
+
     protected fun <T> registerCallback(name: String, decode: (CallbackEventReader) -> T): ModuleCallback<T> {
         require(callbacks.none { it.name == name }) { "Duplicate callback $name" }
         return ModuleCallback(this.name, name, decode).also { callbacks.add(it) }

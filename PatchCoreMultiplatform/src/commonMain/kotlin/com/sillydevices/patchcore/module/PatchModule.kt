@@ -144,7 +144,8 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
         }
     }
 
-    protected val modules = mutableListOf<Module>()
+    private val registeredModules = mutableListOf<Module>()
+    protected val modules: List<Module> get() = registeredModules
     protected val modulesSettings = mutableMapOf<Module, ModuleSettings<*>>()
     val sampleRate: Int = 44100 //TODO: make it configurable
 
@@ -153,7 +154,8 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
     protected val exposedUserInputs = mutableListOf<ExposedModuleUserInput>()
 
     protected fun <T:Module> registeredModuleInternal(module: T, settings: ModuleSettings<T>?): T {
-        modules.add(module)
+        module.registerOnce()
+        registeredModules.add(module)
         if (settings != null){
             modulesSettings.put(module, settings)
         }
@@ -408,6 +410,10 @@ open class PatchModule(name: String, protected val moduleNamePrefix: String? = n
         }
     }
 
+    /**
+     * Declare a fresh module instance. To reference an existing module or port, use a regular
+     * Kotlin property instead of declaring it a second time with this delegate.
+     */
     protected fun <T : Module> module(createModule: CreateModuleContext<T>.()->T): CreateModuleDelegateProvider<T> {
         return CreateModuleDelegateProvider(createModule)
     }

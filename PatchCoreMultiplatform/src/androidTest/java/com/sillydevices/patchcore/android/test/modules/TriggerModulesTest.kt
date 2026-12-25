@@ -89,6 +89,26 @@ class TriggerModulesTest : BaseTest() {
     }
 
     @Test
+    fun rejectedReuseLeavesTheOriginalSynthAndSubscriptionRunning() {
+        val synth = patchCore.createSynth(TestSynth())
+        class Duplicate : ModularSynth() {
+            val monitor by module { synth.feedback }
+        }
+
+        val events = LinkedBlockingQueue<Long>()
+        try {
+            synth.feedback.onTrigger { events.add(it.frame) }
+            assertTrue(runCatching { Duplicate() }.exceptionOrNull() is IllegalStateException)
+            assertTrue(runCatching { patchCore.createSynth(synth) }.exceptionOrNull() is IllegalStateException)
+            assertEquals(fire(synth), events.poll(3, TimeUnit.SECONDS))
+        } finally {
+            synth.release()
+        }
+        assertTrue(runCatching { Duplicate() }.exceptionOrNull() is IllegalStateException)
+        assertTrue(runCatching { patchCore.createSynth(synth) }.exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test
     fun replacementInheritsFirst128UnreadEventsAndOverflowRejectsNewEdges() {
         val synth = patchCore.createSynth(TestSynth())
         val entered = CountDownLatch(1)

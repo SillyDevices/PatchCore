@@ -97,6 +97,11 @@ class SoundEngine {
 
 ## Synth lifetime
 
+Each `by module { ... }` declaration must return a fresh module instance, including nested patches.
+Use a regular Kotlin property for an alias (e.g. `val onHit = monitor.onTrigger`) or `expose()` for
+a patch port. Registering the same instance twice throws `IllegalStateException` while building
+the DSL, even before `createSynth()`. Pass each synth instance to `createSynth()` only once.
+
 Stop rendering and external access to the graph before calling `synth.release()` on the control thread.
 It waits for callback handlers, then deletes the native graph. Do not call it from a handler.
 After release, accessing native state through the synth, its modules, ports or saved Kotlin pointer
