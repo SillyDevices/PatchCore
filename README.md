@@ -95,6 +95,16 @@ class SoundEngine {
 }
 ```
 
+## Synth lifetime
+
+Stop rendering and external access to the graph before calling `synth.release()` on the control thread.
+It waits for callback handlers, then deletes the native graph. Do not call it from a handler.
+After release, accessing native state through the synth, its modules, ports or saved Kotlin pointer
+objects throws `IllegalStateException`. This also applies to objects already bound when Kotlin
+configuration fails. Create a fresh graph to start again. The lifetime check cannot protect raw
+addresses or direct buffer views already handed out, such as an `IndicatorBuffer` and its list.
+Stop reading them before release.
+
 ## Scheduling and observing triggers
 
 `ScheduledTriggerModule` (in `modules.input`) sets `output` to 1 on each trigger frame and 0 otherwise. `TriggerCallbackModule` (in `modules`) observes rising edges from any patchable signal, even without a connection to the audio output.
