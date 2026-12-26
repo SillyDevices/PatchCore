@@ -163,20 +163,21 @@ See [ModuleCallback architecture](docs/ModuleCallback-architecture.md) for the g
 ---
 # Setup
 ## Using as dependency
-Add the dependency to your build.gradle.kts
-```kotlin
-// for kotlin multiplatform projects
-commonMain.dependencies {
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.5.0")
-}
-// for android projects
-dependencies {
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.5.0")
-    // or
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform-android:0.5.0")
-}
+Add `patchcore` to `commonMain.dependencies` for Kotlin Multiplatform or `dependencies` for Android. Gradle selects the target automatically.
 
+```kotlin
+implementation("com.sillydevices.patchcore:patchcore:0.6.0")
 ```
+
+**Migrating to 0.6.0:** The Maven group stays `com.sillydevices.patchcore`, but the artifact IDs have changed. Update dependency declarations and composite build substitutions, including those in native extensions. Gradle treats the old and new IDs as different libraries; do not mix them in one app.
+
+| Previous artifact ID | New artifact ID | Purpose |
+|---|---|---|
+| `patchcore-multiplatform` | `patchcore` | Kotlin Multiplatform entry point |
+| `native-android` | `patchcore-android-cpp` | Android C++ library and Prefab headers |
+| `android-jni` | `patchcore-android-jni` | Android JNI and native runtime |
+
+The platform artifacts are `patchcore-android`, `patchcore-iosarm64`, `patchcore-iossimulatorarm64` and `patchcore-iosx64`.
 
 ⚠️  IOS WARNING:
 
@@ -184,7 +185,7 @@ Don’t forget to add a swift package dependency to your iOS project from https:
 
 ⚠️  ANDROID WARNING:
 
-`patchcore-multiplatform-android` depends transitively on the `android-jni` AAR,
+`patchcore-android` depends transitively on the `patchcore-android-jni` AAR,
 which contains the unstripped native libraries. Gradle consumers receive it automatically;
 when copying AARs manually, include this dependency too.
 Make sure to strip native libraries in release builds to reduce the size of your app.
@@ -210,10 +211,12 @@ settings.gradle.kts
 ```kotlin
 includeBuild("PatchCore") {
     dependencySubstitution {
-        substitute(module("com.sillydevices.patchcore:native-android")).using(project(":PatchCore"))
-        substitute(module("com.sillydevices.patchcore:android-jni")).using(project(":PatchCoreAndroidNative"))
-        substitute(module("com.sillydevices.patchcore:patchcore-multiplatform")).using(project(":PatchCoreMultiplatform"))
-        substitute(module("com.sillydevices.patchcore:patchcore-multiplatform-android")).using(project(":PatchCoreMultiplatform"))
+        substitute(module("com.sillydevices.patchcore:patchcore-android-cpp")).using(project(":PatchCore"))
+        substitute(module("com.sillydevices.patchcore:patchcore-android-jni")).using(project(":PatchCoreAndroidNative"))
+        listOf("", "-android", "-iosarm64", "-iossimulatorarm64", "-iosx64").forEach { suffix ->
+            substitute(module("com.sillydevices.patchcore:patchcore$suffix"))
+                .using(project(":PatchCoreMultiplatform"))
+        }
     }
 }
 ```
@@ -221,9 +224,8 @@ includeBuild("PatchCore") {
 add dependency to app module build.gradle.kts
 
 ```kotlin
-//build.gradle.kts
 dependencies {
-    implementation("com.sillydevices.patchcore:patchcore-multiplatform:0.5.0")
+    implementation("com.sillydevices.patchcore:patchcore:0.6.0")
 }
 ```
 
