@@ -85,11 +85,11 @@ mavenPublishing {
     publishToMavenCentral(automaticRelease = false)
     signAllPublications()
 
-    coordinates("com.sillydevices.patchcore", "patchcore-multiplatform", artifactVersion)
+    coordinates("com.sillydevices.patchcore", "patchcore", artifactVersion)
 
     pom {
-        name.set("PatchCore Kotlin Mutliplatform")
-        description.set("Library for creatating modular audio synthesizers for Kotlin Multiplatform. Supports Android and iOS platforms.")
+        name.set("PatchCore Kotlin Multiplatform")
+        description.set("Library for creating modular audio synthesizers for Kotlin Multiplatform. Supports Android and iOS platforms.")
         inceptionYear.set("2025")
         url.set("https://github.com/SillyDevices/PatchCore")
         licenses {
