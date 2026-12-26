@@ -55,7 +55,7 @@ mavenPublishing {
     signAllPublications()
     coordinates(
         "com.sillydevices.patchcore",
-        "android-jni",
+        "patchcore-android-jni",
         libs.versions.artifacts.patchCoreMultiplatform.get()
     )
     pom {

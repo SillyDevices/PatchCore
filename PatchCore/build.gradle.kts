@@ -71,10 +71,10 @@ mavenPublishing {
     publishToMavenCentral(automaticRelease = false)
     signAllPublications()
 
-    coordinates("com.sillydevices.patchcore", "native-android", artifactVersion)
+    coordinates("com.sillydevices.patchcore", "patchcore-android-cpp", artifactVersion)
 
     pom {
-        name.set("PatchCore Android Native")
+        name.set("PatchCore Android C++")
         description.set("Library for creating high-performance audio synthesizers in native Android applications using the PatchCore framework. This library is distributed via Prefab.")
         inceptionYear.set("2025")
         url.set("https://github.com/SillyDevices/PatchCore")
